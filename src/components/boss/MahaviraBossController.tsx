@@ -11,6 +11,7 @@ import {
 import { FolkloreAssetArt } from '../ui/FolkloreAssetArt';
 
 interface MahaviraBossControllerProps {
+  paperCutOpen:boolean; setPaperCutOpen:(value:boolean)=>void;
   /** Live player world position read from TownEngine */
   getPlayerPosition: () => { x: number; z: number };
   /** Push Boss 3D visual state to TownEngine each tick */
@@ -42,7 +43,7 @@ const DEBATE_QUESTIONS = [
 ];
 
 export const MahaviraBossController: React.FC<MahaviraBossControllerProps> = ({
-  getPlayerPosition,
+  getPlayerPosition,paperCutOpen,setPaperCutOpen,
   syncBossToEngine,
   introOpen,
   onCloseIntro,
@@ -56,7 +57,6 @@ export const MahaviraBossController: React.FC<MahaviraBossControllerProps> = ({
   const [sealedAnchors, setSealedAnchors] = useState<boolean[]>([false, false, false]);
   const [trueEffigyIndex] = useState<number>(() => Math.floor(Math.random() * 3));
   const [inspectedEffigies, setInspectedEffigies] = useState<boolean[]>([false, false, false]);
-  const [paperCutOpen, setPaperCutOpen] = useState(false);
   const [cutThreads, setCutThreads] = useState<boolean[]>([false, false, false]);
 
   // Stage 3 Debate state
@@ -109,6 +109,7 @@ export const MahaviraBossController: React.FC<MahaviraBossControllerProps> = ({
       const sw = shockRef.current;
 
       // Stage 1: Periodic Crimson Obsession Shockwaves + Anchor Proximity
+      if(cur.debugPanelOpen||cur.dialogue||cur.hp<=0)return;
       if (cur.bossPhase === 1 && !cur.activeOverlay) {
         if (!sw.active) {
           sw.cooldown -= 0.08;
@@ -139,7 +140,7 @@ export const MahaviraBossController: React.FC<MahaviraBossControllerProps> = ({
                 (1 - stats.eldritchResistBonus) * (1 - Math.min(0.35, stats.yinResist * 0.006))
               );
               const dmg = Math.max(7, Math.round(22 * resistScale));
-              dispatch({ type: 'ADJUST_HP', delta: -dmg });
+              dispatch({ type: 'ADJUST_HP', delta: -dmg,allowZero:true });
               dispatch({ type: 'ADJUST_SANITY', delta: -6 });
               dispatch({
                 type: 'SET_TOAST',

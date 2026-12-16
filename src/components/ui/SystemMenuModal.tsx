@@ -4,7 +4,7 @@ import { useGameStore } from '../../store/gameStore';
 import { formatSaveTimestamp, hasProgressSave } from '../../store/saveManager';
 import { soundManager } from '../../engine/soundManager';
 
-export const SystemMenuModal: React.FC = () => {
+export const SystemMenuModal = ({prefs,settings}:{prefs:Record<string,boolean>,settings:(p:Record<string,boolean>)=>void}) => {
   const { state, dispatch, closeOverlay } = useGameStore();
   const canLoad = hasProgressSave();
 
@@ -21,7 +21,7 @@ export const SystemMenuModal: React.FC = () => {
       aria-label="系统与存档菜单"
     >
       <div
-        className="bronze-panel w-full max-w-[440px] p-6 space-y-5"
+        className="bronze-panel w-full max-w-[480px] max-h-[94vh] overflow-y-auto antique-scroll p-6 space-y-5"
         style={{ borderRadius: '6px' }}
       >
         {/* Header */}
@@ -123,7 +123,10 @@ export const SystemMenuModal: React.FC = () => {
           </div>
         </div>
 
-        {/* Return to Title / Reset */}
+        <div className="flex justify-between text-sm">
+          {['rain','fx','high'].map((k,i)=><button key={k} className="border border-[#987643] px-3 py-2 cursor-pointer" onClick={()=>settings({...prefs,[k]:!prefs[k]})}>{i===2?(prefs.high?'高画质':'流畅档'):(i?'效果音':'环境雨声')+(prefs[k]?' 开':' 关')}</button>)}
+        </div>
+        <p className="text-xs leading-6 text-[#cdb18c]">WASD 移动　E 交互　F 抚猫　Q 灵视　M 舆图<br/>I 背包　C 装备　B 图鉴　1–4 快捷栏　F11 全屏</p>
         <div className="flex items-center justify-between gap-3 pt-2 border-t border-[#8f7047]/35">
           <button
             type="button"
@@ -141,7 +144,7 @@ export const SystemMenuModal: React.FC = () => {
             type="button"
             onClick={() => {
               soundManager.playMechanismClick();
-              dispatch({ type: 'RESET_SAVE' });
+              if(window.confirm('重置本周目进度？图鉴将保留。')) dispatch({ type: 'RESET_SAVE' });
             }}
             className="px-3.5 py-2.5 text-[12px] bg-[#2e1211] hover:bg-[#441917] border border-[#a8463e]/70 text-[#f4bfb6] transition-colors cursor-pointer whitespace-nowrap"
             style={{ borderRadius: '4px' }}

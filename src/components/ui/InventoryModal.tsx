@@ -1,11 +1,10 @@
+import {ItemIcon} from '../ui/ItemIcon';
 import React, { useMemo, useState } from 'react';
 import { X, Shield } from 'lucide-react';
 import { useGameStore } from '../../store/gameStore';
 import { CONSUMABLE_CATALOG, CONSUMABLE_LIST } from '../../data/itemsAndEquipment';
 import { ITEM_CATALOG } from '../../data/questsAndGates';
-import { ASSET_REGISTRY } from '../../data/assetRegistry';
 import { audioSynth } from '../../engine/audioSynth';
-import { FolkloreAssetArt } from './FolkloreAssetArt';
 
 export const InventoryModal: React.FC = () => {
   const { state, dispatch, closeOverlay, openOverlay } = useGameStore();
@@ -125,9 +124,9 @@ export const InventoryModal: React.FC = () => {
         </div>
 
         {/* Body: Left Item Grid + Right Hand-Drawn Detail Panel */}
-        <div className="flex-1 flex flex-col lg:flex-row min-h-0">
+        <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-y-auto">
           {/* Left Grid */}
-          <div className="flex-1 p-5 overflow-y-auto antique-scroll bg-[#120d0a]">
+          <div className="flex-1 max-lg:min-h-[310px] p-5 overflow-y-auto antique-scroll bg-[#120d0a]/35">
             {page === 'consumables' ? (
               <div className="grid grid-cols-4 sm:grid-cols-6 gap-2.5">
                 {gridSlots.map((item, idx) => {
@@ -150,7 +149,7 @@ export const InventoryModal: React.FC = () => {
                           ? isSelected
                             ? 'bg-[#2c2016] border border-[#e3be7a] cursor-pointer'
                             : 'bg-[#1a130e] border border-[#6e5638]/55 hover:border-[#c49d5e] cursor-pointer'
-                          : 'bg-[#110c09] border border-[#3a2d20]/40 cursor-default'
+                          : 'bg-[#110c09]/50 border border-[#3a2d20]/40 cursor-default'
                       }`}
                       style={{ borderRadius: '4px' }}
                     >
@@ -162,7 +161,7 @@ export const InventoryModal: React.FC = () => {
                             </span>
                           )}
                           <span className="text-[22px] font-bold text-[#ebd09c] leading-none">
-                            {item.iconGlyph}
+                            <ItemIcon id={item.id} size={38}/>
                           </span>
                           <span className="text-[11px] text-[#d6c2a2] mt-1.5 truncate w-full text-center">
                             {item.shortLabel}
@@ -198,7 +197,7 @@ export const InventoryModal: React.FC = () => {
                       style={{ borderRadius: '4px' }}
                     >
                       <div className="w-12 h-12 shrink-0 bg-[#120d0a] border border-[#9e7d4e]/55 flex items-center justify-center text-[22px] font-bold text-[#ebd09c]">
-                        {item.iconGlyph}
+                        <ItemIcon id={item.id} size={38}/>
                       </div>
                       <div className="min-w-0">
                         <div className="text-[14px] font-semibold text-[#f3e3c6] truncate">
@@ -217,16 +216,13 @@ export const InventoryModal: React.FC = () => {
           </div>
 
           {/* Right Detail Panel */}
-          <aside className="w-full lg:w-[360px] shrink-0 border-t lg:border-t-0 lg:border-l border-[#a88452]/30 bg-[#16100c] p-5 flex flex-col justify-between gap-4 overflow-y-auto antique-scroll">
+          <aside className="w-full lg:w-[360px] shrink-0 border-t lg:border-t-0 lg:border-l border-[#a88452]/30 bg-[#16100c]/50 p-5 flex flex-col justify-between gap-4 overflow-y-auto antique-scroll">
             {page === 'consumables' && activeConsumable ? (
               <>
                 <div className="space-y-4">
                   <div className="flex items-start gap-4">
                     <div className="w-20 h-20 shrink-0 overflow-hidden border border-[#a88452]/55 bg-[#120d0a]" style={{ borderRadius: '4px' }}>
-                      <FolkloreAssetArt
-                        asset={ASSET_REGISTRY.itemIcon(activeConsumable.id)}
-                        alt={activeConsumable.iconGlyph}
-                      />
+                      <ItemIcon id={activeConsumable.id} size={78}/>
                     </div>
                     <div className="min-w-0">
                       <div className="text-[11px] text-[#bfa57d] tracking-wider">
@@ -315,10 +311,7 @@ export const InventoryModal: React.FC = () => {
               <div className="space-y-4">
                 <div className="flex items-start gap-4">
                   <div className="w-20 h-20 shrink-0 overflow-hidden border border-[#a88452]/55 bg-[#120d0a]" style={{ borderRadius: '4px' }}>
-                    <FolkloreAssetArt
-                      asset={ASSET_REGISTRY.itemIcon(activeQuestItem.id)}
-                      alt={activeQuestItem.iconGlyph}
-                    />
+                    <ItemIcon id={activeQuestItem.id} size={78}/>
                   </div>
                   <div className="min-w-0">
                     <div className="text-[11px] text-[#bfa57d] tracking-wider">

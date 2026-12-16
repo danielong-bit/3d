@@ -1,3 +1,4 @@
+import {tiledRoof} from './craft';
 import * as THREE from 'three';
 import { ZoneBuildContext, ZoneSceneResult, LanternRig } from './types';
 import {
@@ -125,7 +126,7 @@ export function buildLinHouseZone(ctx: ZoneBuildContext): ZoneSceneResult {
     wingWall.receiveShadow = true;
     mansion.add(wingWall);
 
-    const wallRoof = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.28, 1.35), mats.roofTile);
+    const wallRoof = tiledRoof(9.0,1.35,0.30);
     wallRoof.position.set(wx, 4.3, 1.2);
     mansion.add(wallRoof);
   });
@@ -154,15 +155,13 @@ export function buildLinHouseZone(ctx: ZoneBuildContext): ZoneSceneResult {
     mansion.add(col);
   });
 
-  const porchRoof = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.28, 2.5), mats.roofTile);
+  const porchRoof = tiledRoof(6.8,2.5,0.55);
   porchRoof.position.set(0, 4.65, 2.7);
-  porchRoof.rotation.x = 0.22;
   porchRoof.castShadow = true;
   mansion.add(porchRoof);
 
-  const upperRoof = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.34, 5.8), mats.roofTile);
+  const upperRoof = tiledRoof(10.2,5.8,1.28);
   upperRoof.position.set(0, 6.65, -0.2);
-  upperRoof.rotation.x = 0.16;
   upperRoof.castShadow = true;
   mansion.add(upperRoof);
 
@@ -263,6 +262,7 @@ export function buildLinHouseZone(ctx: ZoneBuildContext): ZoneSceneResult {
 
   return {
     group,
+    constrain: p=>{if(Math.abs(Math.abs(p.x)-3.2)<.72)p.z=Math.max(-.82,p.z)},
     bounds: { minX: -10.2, maxX: 10.2, minZ: -2.2, maxZ: 3.6 },
     getGroundHeight: (x: number, z: number) => {
       if (Math.abs(x) < 2.8 && z < -0.9) {

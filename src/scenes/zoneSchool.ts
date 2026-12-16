@@ -1,3 +1,4 @@
+import {tiledRoof} from './craft';
 import * as THREE from 'three';
 import { ZoneBuildContext, ZoneSceneResult, LanternRig } from './types';
 import {
@@ -102,9 +103,8 @@ export function buildSchoolZone(ctx: ZoneBuildContext): ZoneSceneResult {
   schoolBuilding.add(midTrim);
 
   // Pitched Republic roof
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(15.8, 0.36, 5.8), mats.roofTile);
+  const roof = tiledRoof(15.8,5.8,1.28);
   roof.position.set(0, 6.65, 0.2);
-  roof.rotation.x = 0.2;
   roof.castShadow = true;
   schoolBuilding.add(roof);
 

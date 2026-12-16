@@ -1,3 +1,4 @@
+import {tiledRoof} from './craft';
 import * as THREE from 'three';
 import { ZoneBuildContext, ZoneSceneResult, LanternRig } from './types';
 import {
@@ -130,9 +131,8 @@ export function buildMysteryHouseZone(ctx: ZoneBuildContext): ZoneSceneResult {
     mansion.add(win);
   });
 
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.36, 6.4), mats.roofTile);
+  const roof = tiledRoof(12.2,6.4,1.41);
   roof.position.set(0, 7.65, 0.3);
-  roof.rotation.x = 0.22;
   roof.castShadow = true;
   mansion.add(roof);
 

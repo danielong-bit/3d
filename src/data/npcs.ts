@@ -503,12 +503,11 @@ export const CORE_NPCS: NpcProfile[] = [
           },
           {
             label: '打听义扎账本与“驱邪红纸伞”',
-            rewardEquipId: 'equip_red_paper_umbrella',
             replyLines: [
               {
                 speaker: 'npc',
                 speakerName: '孙掌柜',
-                text: '“竟还有人肯翻那本积灰的义扎簿……罢了，这柄浸过朱砂桐油的【驱邪红纸伞】你拿去装备上。雨天或开灵视时撑着它，阳火能少耗去一半。”',
+                text: '“义扎簿最后一笔，是给沈先生修补的朱砂伞。下雨时，他总把它留在讲台下，给忘带伞的孩子。”',
                 linExpression: 'sad',
               },
             ],
@@ -619,13 +618,12 @@ export const CORE_NPCS: NpcProfile[] = [
             ],
           },
           {
-            label: '收下沈先生珍藏的【残缺青铜法尺】（解锁装备）',
-            rewardEquipId: 'equip_bronze_ruler',
+            label: '问起那把断了的青铜尺',
             replyLines: [
               {
                 speaker: 'npc',
                 speakerName: '沈先生',
-                text: '“这把旧戒尺原是古寺流出的青铜法尺，我留着无用。你带在身边，面对山雾与邪祟时能稳住阳火、大增阴抗。”',
+                text: '“百草堂孙大夫收着呢。去找他的赠药旧方吧，药柜里藏着的东西，比药还要紧。”',
                 linExpression: 'determined',
               },
             ],
@@ -855,13 +853,12 @@ export const CORE_NPCS: NpcProfile[] = [
             ],
           },
           {
-            label: '领受法师相赠的【黑猫引灵铃】（解锁奇珍装备）',
-            rewardEquipId: 'equip_cat_spirit_bell',
+            label: '问法师，黑猫为何总朝渡口看',
             replyLines: [
               {
                 speaker: 'npc',
                 speakerName: '智净法师',
-                text: '“这枚【黑猫引灵铃】本是贫僧旧物，系于身畔可令黑猫破雾之力倍增，亦能护你心智不失。善哉，善哉。”',
+                text: '“船头系着一枚引灵铃。施主若能替船家送出那封旧信，它便知道回家的路了。”',
                 linExpression: 'determined',
               },
             ],

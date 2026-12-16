@@ -1,3 +1,4 @@
+import {tiledRoof} from './craft';
 import * as THREE from 'three';
 import { ZoneBuildContext, ZoneSceneResult, LanternRig } from './types';
 import {
@@ -162,7 +163,7 @@ export function buildGraveyardZone(ctx: ZoneBuildContext): ZoneSceneResult {
   const yBody = new THREE.Mesh(new THREE.BoxGeometry(5.6, 3.4, 3.8), mats.greyBrick);
   yBody.position.y = 1.7;
   yizhuang.add(yBody);
-  const yRoof = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.28, 4.6), mats.roofTile);
+  const yRoof = tiledRoof(6.6,4.6,1.01);
   yRoof.position.y = 3.55;
   yRoof.rotation.z = -0.06; // partially collapsed roof
   yizhuang.add(yRoof);

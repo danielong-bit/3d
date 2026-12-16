@@ -26,6 +26,7 @@ export interface ZoneBuildContext {
 export interface ZoneSceneResult {
   group: THREE.Group;
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
+  constrain?: (p: THREE.Vector3) => void;
   getGroundHeight: (x: number, z: number) => number;
   wetMaterials: THREE.MeshStandardMaterial[];
   spiritOnlyObjects: THREE.Object3D[];

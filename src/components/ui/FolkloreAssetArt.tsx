@@ -1,3 +1,4 @@
+import {picture,assetKey} from '../../data/artBook';
 import React, { useEffect, useState } from 'react';
 import { AssetEntry } from '../../data/assetRegistry';
 
@@ -27,8 +28,8 @@ export const FolkloreAssetArt: React.FC<FolkloreAssetArtProps> = ({
     setTier(0);
   }, [asset.externalUrl, asset.generatedUrl, asset.fallbackKey]);
 
-  const activeUrl =
-    tier === 0 ? asset.externalUrl : tier === 1 && asset.generatedUrl ? asset.generatedUrl : null;
+  const activeUrl = tier===0&&picture(assetKey(asset.externalUrl)) || (
+    tier===0&&'lingfoArt' in globalThis ? asset.generatedUrl : tier === 0 ? asset.externalUrl : tier === 1 && asset.generatedUrl ? asset.generatedUrl : null);
 
   if (activeUrl) {
     return (

@@ -1,3 +1,4 @@
+import {tiledRoof} from './craft';
 import * as THREE from 'three';
 import { ZoneBuildContext, ZoneSceneResult, LanternRig } from './types';
 import {
@@ -97,7 +98,7 @@ export function buildTempleZone(ctx: ZoneBuildContext): ZoneSceneResult {
   group.add(lowerGround);
 
   // Upper inner courtyard & rear well courtyard terrace (+0.85m)
-  const upperTerrace = new THREE.Mesh(new THREE.BoxGeometry(50, 0.85, 18), courtyardMat);
+  const upperTerrace = new THREE.Mesh(new THREE.BoxGeometry(50, 0.85, 17), courtyardMat);
   upperTerrace.position.set(0, 0.425, -8.5);
   upperTerrace.receiveShadow = true;
   group.add(upperTerrace);
@@ -107,7 +108,7 @@ export function buildTempleZone(ctx: ZoneBuildContext): ZoneSceneResult {
   for (let i = 0; i < stepCount; i++) {
     const sy = ((i + 1) / stepCount) * 0.85;
     const sz = 1.45 - i * 0.44;
-    const step = new THREE.Mesh(new THREE.BoxGeometry(12.5, sy, 0.5), mats.stonePlinth);
+    const step = new THREE.Mesh(new THREE.BoxGeometry(29, sy, 0.5), mats.stonePlinth);
     step.position.set(0, sy / 2, sz);
     step.receiveShadow = true;
     step.castShadow = true;
@@ -115,10 +116,9 @@ export function buildTempleZone(ctx: ZoneBuildContext): ZoneSceneResult {
   }
 
   const getGroundHeight = (_x: number, z: number): number => {
-    if (z >= 1.55) return 0;
-    if (z <= -0.55) return 0.85;
-    const t = (1.55 - z) / (1.55 - -0.55);
-    return t * 0.85;
+    // Match the tread tops and the actual front edge of the upper terrace.
+    if(z<=0)return .85;
+    return .17 * Math.max(0, Math.min(5, Math.floor((1.70-z)/.44)+1));
   };
 
   // High Vermilion Perimeter Walls
@@ -129,7 +129,7 @@ export function buildTempleZone(ctx: ZoneBuildContext): ZoneSceneResult {
     wall.receiveShadow = true;
     group.add(wall);
 
-    const coping = new THREE.Mesh(new THREE.BoxGeometry(13.4, 0.34, 1.35), mats.roofTile);
+    const coping = tiledRoof(13.4,1.35,0.30);
     coping.position.set(wx, 0.85 + 5.2, -6.8);
     group.add(coping);
   });
@@ -207,9 +207,8 @@ export function buildTempleZone(ctx: ZoneBuildContext): ZoneSceneResult {
     grandHall.add(col);
   });
 
-  const lowerRoof = new THREE.Mesh(new THREE.BoxGeometry(11.8, 0.34, 5.2), mats.roofTile);
+  const lowerRoof = tiledRoof(11.8,5.2,1.14);
   lowerRoof.position.set(0, 6.0, 0.45);
-  lowerRoof.rotation.x = 0.14;
   lowerRoof.castShadow = true;
   grandHall.add(lowerRoof);
 
@@ -217,9 +216,8 @@ export function buildTempleZone(ctx: ZoneBuildContext): ZoneSceneResult {
   upperBody.position.set(0, 7.0, 0);
   grandHall.add(upperBody);
 
-  const upperRoof = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.36, 4.4), mats.roofTile);
+  const upperRoof = tiledRoof(9.4,4.4,0.97);
   upperRoof.position.set(0, 8.15, 0.25);
-  upperRoof.rotation.x = 0.12;
   upperRoof.castShadow = true;
   grandHall.add(upperRoof);
 

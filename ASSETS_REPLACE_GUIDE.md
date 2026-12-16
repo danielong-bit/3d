@@ -1,24 +1,51 @@
-# 《明灯传 · 极乐之梦》（灵佛镇）零代码美术与 Blender 3D 模型一键替换清单
+# 明灯传 · 极乐之梦　美术替换指南
 
-本项目所有高清立绘、地图、道具图标、Boss 美术与 3D 场景模型均已接入统一资源注册表（`src/data/assetRegistry.ts`）与 `GLTFLoader` 加载器（`src/engine/assetLoader.ts`）。
+源码版将外部 PNG 放入下表对应的 public/assets 子目录后，重启开发服务器或重新构建。独立 HTML 使用内嵌素材，仍支持 F9 拖图。打包后的 Windows 版需要从源码重新构建才能永久替换。测试预览不会写入原图或存档。
 
-**加载优先级机制**：
-1. **最高优先级**：自动读取 `public/assets/...` 下你放入的外部高清 PNG / `.glb` / `.mp3` 文件；
-2. **次优先级**：若尚未放入，则自动降级显示内置生成的高清概念原画；
-3. **兜底保障**：自动渲染精致中式民俗风 SVG 插画或程序化 3D 建筑灰盒，**永不出现裂图或 404 报错**。
+## 标题、地图与行走
 
-只需将你画好的文件按以下路径放入 `public/assets/` 文件夹，刷新页面即可**零代码自动换装**！
+| 位置 | 用途 |
+| --- | --- |
+| public/assets/ui/title_backdrop.png | 16∶9 标题背景。默认用 src/assets/street.png |
+| public/assets/ui/bronze_frame.png | 暗木面板九宫格边框，切边 24 像素 |
+| src/assets/atlas.png | 3∶2 无字舆图，标点坐标见 TownMapModal.tsx |
+| src/assets/lin.png、src/assets/full.png | 默认头像与装备立绘 |
+| public/assets/sprites/lin_walk.png | 横向八帧，朝右，透明正方形单帧。默认用 src/assets/walk.png |
+| public/assets/sprites/black_cat.png | 朝右单帧透明猫图，留空使用程序动画 |
 
----
+## 建筑与地面
 
-## 一、 全局 UI 与舆图（`public/assets/ui/`）
+所有文件均放入 public/assets/diorama/，建筑用透明底，地面贴图应首尾无缝。
 
-| 路径 | 用途 | 推荐尺寸 / 比例 |
-| :--- | :--- | :--- |
-| `public/assets/ui/world_map.png` | `[M]`《灵佛镇全域舆图》手绘底图（替换默认古卷舆图） | `1920×1305` (约 16:11) |
-| `public/assets/ui/title_backdrop.png` | 标题界面 & 序章细雨牌坊主视觉背景 | `1920×1080` (16:9) |
+| 区域 | 文件名 |
+| --- | --- |
+| 入镇牌坊 | archway_main.png |
+| 主街 | street_baicaotang.png、street_noodle_shop.png |
+| 林宅 | lin_house_main.png |
+| 纸扎铺 | canal_paper_shop.png |
+| 学校 | school_main_building.png |
+| 神秘老宅 | mystery_house_main.png |
+| 渡口 | pier_ticket_booth.png |
+| 乱葬岗 | graveyard_charnel_house.png |
+| 古寺 | temple_grand_hall.png |
+| 街面 | ground_cobble.png、ground_cobble_normal.png |
 
----
+F9 的建筑槽调整当前区域首个立面。主街默认先预览百草堂。过图后重置建筑与地面预览。角色和边框可按还原。将合适的尺寸和偏移写入 dioramaLayerBuilder.ts 后再打包。
+
+## 探查特写
+
+在 public/assets/paper_bride/ 放置以下同名透明 PNG，图层以低透明度叠加在机关上，不改变可点击区域。主线末段的引灯、香炉、古井共用一个组件，分别使用三张图。
+
+| 房间 | 叠加图 |
+| --- | --- |
+| 小巷 | alley_normal_wall.png |
+| 林宅 | lin_house_altar.png |
+| 纸扎铺 | paper_shop_dual.png |
+| 老宅 | mystery_house_monk.png |
+| 祭仪 | graveyard_lanterns.png、temple_censer.png、temple_well.png |
+| 百草堂 | apothecary.png |
+| 教室 | school_classroom.png |
+| 渡船 | pier_boat.png |
 
 ## 二、 主角林小盏、黑猫与 7 位 NPC 三态高清立绘（`public/assets/portraits/`）
 
@@ -46,63 +73,11 @@
 
 ---
 
-## 三、 大雄宝殿千手肉佛 Boss 四阶段立绘 & 三结局插画
 
-| 路径 | 用途 | 推荐比例 |
-| :--- | :--- | :--- |
-| `public/assets/boss/mahavira_boss_stage0.png` | 金佛完好表象（开场诵经） | 3:4 竖图 |
-| `public/assets/boss/mahavira_boss_stage1.png` | 阶段一 · 裂壳初现血肉触手 | 3:4 竖图 |
-| `public/assets/boss/mahavira_boss_stage2.png` | 阶段二 · 纸替幻影同化态 | 3:4 竖图 |
-| `public/assets/boss/mahavira_boss_stage3.png` | 阶段三 · 血肉骨塔与千手肉佛真容 | 3:4 竖图 |
-| `public/assets/endings/ending_true_dawn.png` | 真结局 · 《明灯破梦》晨光出坊图 | 16:9 横图 |
-| `public/assets/endings/ending_normal_burn.png` | 普通结局 · 《燃尽旧梦》出租屋手机推送图 | 16:9 横图 |
-| `public/assets/endings/ending_bad_bliss.png` | 坏结局 · 《长留极乐》青白笑颜迎客图 | 16:9 横图 |
+## 其他资源
 
----
-
-## 四、 九大场景表/里世界图鉴预览图（`public/assets/scenes/`）
-将 16:9 场景概念图或像素渲染图按 `<zoneId>_surface.png` 与 `<zoneId>_spirit.png` 命名放入：
-- `zone_9_archway_{surface|spirit}.png`（⑨ 入镇牌坊）
-- `zone_1_street_{surface|spirit}.png`（① 主要大街 & 小巷）
-- `zone_5_lin_house_{surface|spirit}.png`（⑤ 林家老宅）
-- `zone_6_paper_shop_{surface|spirit}.png`（⑥ 纸扎铺）
-- `zone_3_school_{surface|spirit}.png`（③ 古镇学校）
-- `zone_4_mystery_house_{surface|spirit}.png`（④ 神秘老宅）
-- `zone_7_pier_{surface|spirit}.png`（⑦ 码头渡口）
-- `zone_8_graveyard_{surface|spirit}.png`（⑧ 荒山乱葬岗）
-- `zone_2_temple_{surface|spirit}.png`（② 古寺·密宗古刹）
-- `zone_2_mahavira_hall_{surface|spirit}.png`（殿 大雄宝殿）
-
----
-
-## 五、 像素三视图与消耗品/法器图标（`public/assets/items/`）
-- 消耗品图标命名：`cons_cinnabar_talisman.png`、`cons_hemostatic.png`、`cons_incense_stub.png`、`cons_coarse_tea.png`、`cons_fire_striker.png`、`cons_paper_candle.png`、`cons_realgar_wine.png`、`cons_lamp_oil.png`
-- 七部位法器装备图标命名：`eq_old_oil_lamp.png`、`eq_red_paper_umbrella.png`、`eq_bronze_ruler.png`、`eq_cat_spirit_bell.png` 等（对应 `src/data/itemsAndEquipment.ts` 中全部 15 件装备 ID）。
-
----
-
-## 六、 Blender 导出 `.glb` 3D 低模无缝替换说明（`public/assets/models/`）
-引擎已在 `src/engine/assetLoader.ts` 预置 `THREE.GLTFLoader`（`LingfoAssetLoader.loadBuildingModel(url)`）：
-1. 在 Blender 中导出建筑低模为 **glTF Binary (`.glb`)**，勾选 `+Y Up` 与 `Apply Modifiers`，建筑底部居中置于世界原点 `(0, 0, 0)`。
-2. 将模型放入 `public/assets/models/`，例如：
-   - `public/assets/models/zone_9_archway_gate.glb`（入镇牌坊主门楼）
-   - `public/assets/models/zone_1_baicaotang.glb`（百草堂药铺）
-   - `public/assets/models/zone_2_temple_hall.glb`（密宗古刹山门与大雄宝殿）
-   - `public/assets/models/mahavira_thousand_arm_buddha.glb`（大雄宝殿千手肉佛主体）
-3. 在对应 `src/scenes/zone*.ts` 中调用 `ctx.assetLoader.loadBuildingModel('/assets/models/xxx.glb')` 即可在模型加载成功后自动隐藏程序化灰盒并无缝挂接进 3D 场景。
-
----
-
-## 七、 Windows 桌面端 `.exe` 本地打包命令
-在本地 Windows 电脑拉取项目后执行：
-```bash
-# 1. 安装依赖（含 Electron 与 electron-builder）
-npm install
-
-# 2. 本地桌面窗口调试（先启动 npm run dev，再另开终端运行）
-npm run electron:dev
-
-# 3. 一键导出 Windows NSIS 安装包 + 绿色免安装便携 .exe（输出至 release/ 目录）
-npm run electron:build
-```
-- 窗口默认尺寸 `1280×720`，自动隐藏浏览器菜单栏，支持 **`F11` 一键全屏切换**。
+- public/assets/boss/mahavira_boss_stage0.png 到 mahavira_boss_stage3.png 对应四个阶段。
+- public/assets/endings/ 可放 ending_true_dawn.png、ending_normal_burn.png、ending_bad_bliss.png。
+- public/assets/scenes/ 使用区域 ID 加 _surface.png 或 _spirit.png。道具图标位于 public/assets/items/，使用完整物品 ID 加 .png。
+- GLB 模型放在 public/assets/models/。需在场景构建前调用 LingfoAssetLoader.registerGlbOverride，传入与对应场景 trySwapSlotWithGlb 一致的 slotKey 和相对 URL。
+- 如需重新制作独立 HTML，请修改 src/assets 内置图，再运行 npm run build 和 node offline.cjs Lingfo.html。

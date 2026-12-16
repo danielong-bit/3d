@@ -1,4 +1,8 @@
+import {picture} from '../data/artBook';
 import * as THREE from 'three';
+import walkSheet from '../assets/walk.png';
+import {releaseMaterials} from './proceduralTextures';
+import { buildDiorama } from './dioramaLayerBuilder';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ZoneId, ZONE_BY_ID, WalkPortal } from '../data/worldMap';
 import { WeatherMode } from '../store/gameStore';
@@ -44,6 +48,11 @@ export interface EngineSnapshot {
   templeCenserLit: boolean;
   oilLampRangeBonus: number;
   lampBoostActive: boolean;
+  catBell?: boolean;
+  lotus?: boolean;
+  collectedWarmthIds?: string[];
+  seenNpcStages?: Record<string, number[]>;
+  claimedChoiceKeys?: string[];
 }
 
 export interface EngineCallbacks {
@@ -87,12 +96,94 @@ export class TownEngine {
   private maxAnisotropy: number;
   private frameId = 0;
   private disposed = false;
+  private environment: THREE.WebGLRenderTarget;
+  private diorama?: ReturnType<typeof buildDiorama>;
+  private fps = 0;
+  private measuredAt = performance.now();
+  private frames = 0;
+  private petTime = 0;
+  private petLight = new THREE.PointLight(0xffbf55,0,2.8);
+  private glints = new THREE.Group();
+  private actorImages: Partial<Record<'player'|'cat', THREE.Texture>> = {};
+  private actorVersions = {player:0,cat:0};
+  private actorScale = {player:1,cat:1};
+  private actorOffset = {player:0,cat:0};
+  private facingLeft = false;
+  private quality:'high'|'low' = 'high';
+
+  public getMetrics(){
+    const {geometries,textures}=this.renderer.info.memory;
+    return {geometries,textures,fps:this.fps};
+  }
+
+  public setQuality(quality:'high'|'low'){
+    this.quality=quality;
+    const high=quality==='high'&&!this.isSoftwareGl;
+    this.renderer.shadowMap.enabled=high;
+    this.sunLight.castShadow=high;
+    this.weatherPoints.geometry.setDrawRange(0,quality==='high'?this.particleCount:220);
+    this.handleResize();
+  }
+
+  public petCat(){
+    this.petTime=.95;
+    this.facingLeft=this.catGroup.position.x<this.playerGroup.position.x;
+    this.playerDir=this.facingLeft?'left':'right';
+  }
+
+  public previewAsset(kind:'player'|'cat'|'ground'|'facade',url:string,scale=1,offsetY=0){
+    const size=THREE.MathUtils.clamp(scale,.1,5);
+    if(kind==='ground'||kind==='facade'){
+      this.diorama?.preview(kind,url,size,offsetY);
+      return;
+    }
+    if(!url)url=picture(kind==='cat'?'sprites/black_cat':'sprites/lin_walk');
+    const serial=++this.actorVersions[kind];
+    this.actorScale[kind]=size;
+    this.actorOffset[kind]=offsetY;
+    if(!url&&kind==='cat'){
+      this.actorImages.cat?.dispose();
+      delete this.actorImages.cat;
+      return;
+    }
+    new THREE.TextureLoader().load(url||walkSheet,t=>{
+      if(this.disposed||serial!==this.actorVersions[kind]){t.dispose();return}
+      t.colorSpace=THREE.SRGBColorSpace;
+      t.magFilter=t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;
+      this.actorImages[kind]?.dispose();
+      this.actorImages[kind]=t;
+    });
+  }
+
+  private onBlur=()=>this.keys.clear();
+
+  private releaseZone(){
+    if(!this.activeZone)return;
+    const scene=this.activeZone;
+    this.scene.remove(scene.group);
+    this.diorama?.dispose();
+    this.diorama=undefined;
+    const textures=new Set<THREE.Texture>();
+    scene.group.traverse(o=>{
+      if(o instanceof THREE.InstancedMesh)o.dispose();
+      if(!(o instanceof THREE.Mesh || o instanceof THREE.Sprite || o instanceof THREE.Points))return;
+      const materials=Array.isArray(o.material)?o.material:[o.material];
+      for(const m of materials){
+        for(const v of Object.values(m))if(v instanceof THREE.Texture&&v!==this.contactShadowTex&&!v.userData.shared)textures.add(v);
+        if(this.mahaviraZone||o instanceof THREE.Sprite||o instanceof THREE.Points)m.dispose();
+      }
+      if((this.mahaviraZone||o instanceof THREE.Points)&&!(o instanceof THREE.Sprite))o.geometry.dispose();
+    });
+    scene.dispose();
+    textures.forEach(tex=>tex.dispose());
+    this.activeZone=null;
+  }
 
   // Lighting & Atmosphere
   private sunLight: THREE.DirectionalLight;
   private hemiLight: THREE.HemisphereLight;
   private fillLight: THREE.DirectionalLight;
-  private fog: THREE.FogExp2;
+  private fog: THREE.Fog;
 
   // Weather Particles (Rain / Floating Black Ash)
   private weatherPoints: THREE.Points;
@@ -102,6 +193,18 @@ export class TownEngine {
 
   // Player (林小盏) & Oil Lamp PointLight + Black Cat (黑猫)
   private playerGroup: THREE.Group;
+  // Restore only texels hidden by geometry. Keep ordinary depth testing elsewhere.
+  private occlusionPasses: [THREE.Sprite,THREE.Sprite][]=[];
+  private protectSprite(source:THREE.Sprite){
+    const ghost=new THREE.Sprite(new THREE.SpriteMaterial({
+      transparent:true, depthWrite:false, depthFunc:THREE.GreaterDepth,
+      alphaTest:.06, opacity:.83, fog:false, toneMapped:false
+    }));
+    source.renderOrder=900;
+    ghost.renderOrder=899;
+    source.parent!.add(ghost);
+    this.occlusionPasses.push([source,ghost]);
+  }
   private playerSprite: THREE.Sprite;
   private playerShadow: THREE.Mesh;
   private oilLampLight: THREE.PointLight;
@@ -116,6 +219,7 @@ export class TownEngine {
   private catFrames = createBlackCatSprites();
   private catFacing: 'left' | 'right' = 'right';
   private catAlert = false;
+  private dynamicPetResources: Array<{dispose:()=>void}>;
 
   private contactShadowTex = createContactShadowTexture();
   public assetLoader = new LingfoAssetLoader();
@@ -181,11 +285,15 @@ export class TownEngine {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0xc5b8a4);
-    this.fog = new THREE.FogExp2(0xc5b8a4, 0.022);
+    this.fog = new THREE.Fog(0x435b6b,6,31);
     this.scene.fog = this.fog;
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    const room=new RoomEnvironment();
+    this.environment=pmrem.fromScene(room,0.04);
+    this.scene.environment=this.environment.texture;
+    this.scene.environmentIntensity=.23;
+    room.dispose();
     pmrem.dispose();
 
     const aspect =
@@ -198,7 +306,7 @@ export class TownEngine {
     this.scene.add(this.hemiLight);
 
     this.sunLight = new THREE.DirectionalLight(0xffe1b0, 1.9);
-    this.sunLight.position.set(14, 18, 12);
+    this.sunLight.position.set(-11, 17, 5);
     this.sunLight.castShadow = !this.isSoftwareGl;
     this.sunLight.shadow.mapSize.width = 2048;
     this.sunLight.shadow.mapSize.height = 2048;
@@ -227,7 +335,7 @@ export class TownEngine {
     pGeo.setAttribute('position', new THREE.BufferAttribute(this.particlePositions, 3));
     this.weatherMat = new THREE.PointsMaterial({
       color: 0xbdd0db,
-      size: 0.085,
+      size: 0.032,
       transparent: true,
       opacity: 0.58,
       depthWrite: false,
@@ -274,10 +382,12 @@ export class TownEngine {
       transparent: true,
       alphaTest: 0.1,
     });
+    catMat.toneMapped=false;
     this.catSprite = new THREE.Sprite(catMat);
     this.catSprite.scale.set(0.76, 0.64, 1);
     this.catSprite.position.y = 0.32;
     this.catGroup.add(this.catSprite);
+    this.protectSprite(this.playerSprite);this.protectSprite(this.catSprite);
 
     this.catShadow = new THREE.Mesh(
       new THREE.PlaneGeometry(0.68, 0.34),
@@ -292,6 +402,23 @@ export class TownEngine {
     this.catShadow.position.y = 0.025;
     this.catGroup.add(this.catShadow);
     this.scene.add(this.catGroup);
+    this.catGroup.add(this.glints,this.petLight);
+    this.petLight.position.y=.55;
+    const mote=new THREE.OctahedronGeometry(.028);
+    const gold=new THREE.MeshBasicMaterial({color:0xffda77});
+    this.dynamicPetResources=[mote,gold];
+    for(let i=0;i<12;i++)this.glints.add(new THREE.Mesh(mote,gold));
+    this.previewAsset('player',picture('sprites/lin_walk',walkSheet));
+    if(picture('sprites/black_cat'))this.previewAsset('cat',picture('sprites/black_cat'));
+    if(!('lingfoArt' in globalThis)){
+      for(const kind of ['player','cat'] as const){
+        if(picture(kind==='cat'?'sprites/black_cat':'sprites/lin_walk'))continue;
+        const image=new Image();
+        image.onload=()=>this.previewAsset(kind,image.src);
+        image.src='./assets/sprites/'+(kind==='cat'?'black_cat':'lin_walk')+'.png';
+      }
+    }
+    window.addEventListener('blur',this.onBlur);
 
     this.loadZone(initialSnapshot.zoneId, initialSnapshot.pendingSpawn);
 
@@ -319,7 +446,7 @@ export class TownEngine {
 
     this.snapshot = { ...next };
 
-    if (zoneChanged) {
+    if (zoneChanged || next.pendingSpawn) {
       this.loadZone(next.zoneId, next.pendingSpawn);
       if (next.pendingSpawn) {
         this.callbacks.onConsumePendingSpawn();
@@ -339,7 +466,7 @@ export class TownEngine {
         this.weatherMat.opacity = 0.78;
       } else {
         this.weatherMat.color.setHex(0xbdd0db);
-        this.weatherMat.size = 0.085;
+        this.weatherMat.size = 0.032;
         this.weatherMat.opacity = 0.58;
       }
       audioSynth.setRainAmbience(next.weather === 'rain');
@@ -375,11 +502,7 @@ export class TownEngine {
   }
 
   private loadZone(zoneId: ZoneId, customSpawn: { x: number; z: number } | null) {
-    if (this.activeZone) {
-      this.scene.remove(this.activeZone.group);
-      this.activeZone.dispose();
-      this.activeZone = null;
-    }
+    this.releaseZone();
 
     const buildCtx = {
       maxAnisotropy: this.maxAnisotropy,
@@ -426,6 +549,7 @@ export class TownEngine {
         break;
     }
 
+    if(!this.mahaviraZone)this.diorama=buildDiorama(this.activeZone,zoneId);
     this.scene.add(this.activeZone.group);
     this.activeHotspots = SCENE_HOTSPOTS.filter((h) => h.zoneId === zoneId);
     this.activePortals = ZONE_BY_ID[zoneId]?.portals ?? [];
@@ -596,6 +720,7 @@ export class TownEngine {
     if (this.disposed) return;
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
+    this.renderer.setPixelRatio(this.isSoftwareGl||this.quality==='low'?1:Math.min(window.devicePixelRatio,2));
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
@@ -606,6 +731,7 @@ export class TownEngine {
   };
 
   private handleKeyDown = (e: KeyboardEvent) => {
+    if(this.snapshot.isPaused||e.defaultPrevented)return;
     const code = e.code;
     if (
       code === 'KeyW' ||
@@ -642,7 +768,8 @@ export class TownEngine {
 
     let vx = 0;
     let vz = 0;
-    if (!this.snapshot.isPaused) {
+    this.petTime=Math.max(0,this.petTime-delta);
+    if (!this.snapshot.isPaused&&this.petTime<=0) {
       if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) vx -= 1;
       if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) vx += 1;
       if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) vz -= 1;
@@ -671,12 +798,13 @@ export class TownEngine {
       );
 
       if (Math.abs(vx) >= Math.abs(vz)) {
+        this.facingLeft=vx<0;
         this.playerDir = vx > 0 ? 'right' : 'left';
       } else {
         this.playerDir = vz > 0 ? 'front' : 'back';
       }
 
-      this.walkAnimTimer += delta * (isRunning ? 10 : 7);
+      this.walkAnimTimer += delta * (isRunning ? 15 : 11);
       this.stepAudioTimer += delta * (isRunning ? 1.45 : 1);
       if (this.stepAudioTimer > 0.36) {
         this.stepAudioTimer = 0;
@@ -686,6 +814,7 @@ export class TownEngine {
       this.walkAnimTimer = 0;
     }
 
+    this.activeZone.constrain?.(this.playerGroup.position);
     const targetPlayerY = this.activeZone.getGroundHeight(
       this.playerGroup.position.x,
       this.playerGroup.position.z
@@ -699,7 +828,22 @@ export class TownEngine {
 
     const frameIndex = isMoving ? Math.floor(this.walkAnimTimer) % 4 : 0;
     const pMat = this.playerSprite.material as THREE.SpriteMaterial;
-    const targetTex = this.linFrames[this.playerDir][frameIndex];
+    const sheet=this.actorImages.player;
+    const targetTex=sheet??this.linFrames[this.playerDir][frameIndex];
+    const bend=Math.sin(this.petTime/.95*Math.PI);
+    const facing=this.facingLeft?-1:1;
+    if(sheet){
+      const cols=(sheet.image as HTMLImageElement).width/(sheet.image as HTMLImageElement).height>6?8:1;
+      const step=isMoving?Math.floor(this.walkAnimTimer)%cols:Math.min(cols-1,2);
+      sheet.repeat.x=facing/cols;
+      sheet.offset.x=(step+(this.facingLeft?1:0))/cols;
+      const h=2.22*this.actorScale.player;
+      this.playerSprite.scale.set(h*(sheet.image as HTMLImageElement).width/(sheet.image as HTMLImageElement).height/cols,h,1);
+      this.playerSprite.center.set(.5,.055);
+      this.playerSprite.position.y=this.actorOffset.player+.009*Math.sin(elapsed*2.6)-.04*bend;
+      pMat.rotation=-facing*.32*bend;
+      pMat.toneMapped=false;
+    }
     if (pMat.map !== targetTex) {
       pMat.map = targetTex;
       pMat.needsUpdate = true;
@@ -740,8 +884,11 @@ export class TownEngine {
         this.playerGroup.position.z - h.z
       );
 
-      if (dist < h.interactRadius + 1.4) {
+      if (dist < h.interactRadius + (this.snapshot.catBell?3.6:1.4)) {
         const status = evaluateHotspotGate(h, {
+          collectedWarmthIds:this.snapshot.collectedWarmthIds,
+          seenNpcStages:this.snapshot.seenNpcStages,
+          claimedChoiceKeys:this.snapshot.claimedChoiceKeys,
           currentAct: this.snapshot.currentAct,
           inventoryIds: this.snapshot.inventoryIds,
           schoolIronGateUnlocked: this.snapshot.schoolIronGateUnlocked,
@@ -794,7 +941,14 @@ export class TownEngine {
     }
 
     // ====== Black Cat Smart Follow AI ======
-    const followOffsetX = this.playerDir === 'left' ? 1.15 : -1.15;
+    const followOffsetX = this.petTime>0?facing*.65:-facing*1.15;
+    this.petLight.intensity=3.2*bend;
+    this.glints.visible=this.petTime>0;
+    if(this.glints.visible)this.glints.children.forEach((m,i)=>{
+      const theta=elapsed*2+i*2.4;
+      m.position.set(.45*Math.sin(theta),.3+(1-this.petTime)*.7+.23*Math.cos(3*theta),.34*Math.cos(theta));
+      m.scale.setScalar(bend*(1+.4*Math.sin(i+elapsed*8)));
+    });
     const desiredCatX = THREE.MathUtils.clamp(
       this.playerGroup.position.x + followOffsetX,
       this.activeZone.bounds.minX,
@@ -828,6 +982,7 @@ export class TownEngine {
       }
     }
 
+    this.activeZone.constrain?.(this.catGroup.position);
     const catTargetY = this.activeZone.getGroundHeight(
       this.catGroup.position.x,
       this.catGroup.position.z
@@ -840,15 +995,23 @@ export class TownEngine {
     );
 
     const cMat = this.catSprite.material as THREE.SpriteMaterial;
-    let nextCatTex: THREE.CanvasTexture;
+    let nextCatTex: THREE.Texture;
     if (this.catAlert) {
       nextCatTex =
         this.catFacing === 'right' ? this.catFrames.alertRight : this.catFrames.alertLeft;
     } else {
-      const catStep = catDist > 0.25 ? Math.floor(elapsed * 7) % 2 : 0;
+      const catStep = catDist > 0.25 ? Math.floor(elapsed * 10) % 4 : 0;
       nextCatTex =
         this.catFacing === 'right' ? this.catFrames.right[catStep] : this.catFrames.left[catStep];
     }
+    const catTex=this.actorImages.cat;
+    if(catTex){
+      nextCatTex=catTex;
+      catTex.repeat.x=this.catFacing==='left'?-1:1;
+      catTex.offset.x=this.catFacing==='left'?1:0;
+    }
+    this.catSprite.scale.set(.76*this.actorScale.cat,.64*this.actorScale.cat,1);
+    this.catSprite.position.y=.32*this.actorScale.cat+this.actorOffset.cat;
     if (cMat.map !== nextCatTex) {
       cMat.map = nextCatTex;
       cMat.needsUpdate = true;
@@ -870,7 +1033,7 @@ export class TownEngine {
 
     _lookAtPos.set(
       this.camera.position.x * 0.85 + this.playerGroup.position.x * 0.15,
-      this.playerGroup.position.y + 1.25,
+      this.playerGroup.position.y + 1.74,
       this.playerGroup.position.z - 1.35
     );
     this.camera.lookAt(_lookAtPos);
@@ -894,9 +1057,9 @@ export class TownEngine {
       _targetHemiSky.setHex(0x5c5357);
       _targetHemiGround.setHex(0x241d1c);
     } else if (isRain) {
-      _targetFogColor.setHex(0x55646d);
-      _targetBgColor.setHex(0x4a5963);
-      _targetSunColor.setHex(0x9fb8c7);
+      _targetFogColor.setHex(0x476478);
+      _targetBgColor.setHex(0x31485d);
+      _targetSunColor.setHex(0x90afcd);
       _targetHemiSky.setHex(0x7c93a3);
       _targetHemiGround.setHex(0x283238);
     } else {
@@ -910,8 +1073,9 @@ export class TownEngine {
     const lerpAmt = 1 - Math.exp(-4.5 * delta);
     this.fog.color.lerp(_targetFogColor, lerpAmt);
     (this.scene.background as THREE.Color).lerp(_targetBgColor, lerpAmt);
-    const targetDensity = isSpirit ? 0.056 : isAsh ? 0.045 : isRain ? 0.038 : 0.017;
-    this.fog.density = THREE.MathUtils.damp(this.fog.density, targetDensity, 4.5, delta);
+    const fogEnd = isSpirit ? 20 : isAsh ? 22 : isRain ? 24 : 39;
+    this.fog.far = THREE.MathUtils.damp(this.fog.far, fogEnd, 4.5, delta);
+    this.scene.environmentIntensity = THREE.MathUtils.damp(this.scene.environmentIntensity, isSpirit ? .095 : isRain ? .18 : .36, 4.5, delta);
 
     this.sunLight.color.lerp(_targetSunColor, lerpAmt);
     const targetSunInt = isSpirit ? 0.65 : isAsh ? 0.72 : isRain ? 0.82 : 2.15;
@@ -923,8 +1087,8 @@ export class TownEngine {
     this.hemiLight.intensity = THREE.MathUtils.damp(this.hemiLight.intensity, targetHemiInt, 4.5, delta);
 
     if (this.activeZone) {
-      const targetRough = isRain ? 0.24 : 0.82;
-      const targetMetal = isRain ? 0.24 : 0.08;
+      const targetRough = isRain ? 0.52 : 0.82;
+      const targetMetal = isRain ? 0.12 : 0.04;
       for (const m of this.activeZone.wetMaterials) {
         m.roughness = THREE.MathUtils.damp(m.roughness, targetRough, 3.5, delta);
         m.metalness = THREE.MathUtils.damp(m.metalness, targetMetal, 3.5, delta);
@@ -1011,7 +1175,7 @@ export class TownEngine {
         this.frameId = window.setTimeout(poll, 5);
       } else {
         if (sync) gl.deleteSync(sync);
-        this.frameId = window.setTimeout(cb, 80);
+        this.frameId = window.setTimeout(cb, 1);
       }
     };
     this.frameId = window.setTimeout(poll, 5);
@@ -1024,6 +1188,19 @@ export class TownEngine {
 
     this.updatePlayerAndCat(delta, elapsed);
     this.updateAtmosphere(delta, elapsed);
+    this.diorama?.update(delta,elapsed,this.playerGroup.position,this.camera,!!this.snapshot.lotus,this.catGroup.position,this.snapshot.weather==='rain',this.snapshot.isSpiritVision);
+    this.frames++;
+    const now=performance.now();
+    if(now-this.measuredAt>=750){
+      this.fps=Math.round(1000*this.frames/(now-this.measuredAt));
+      this.measuredAt=now;this.frames=0;
+    }
+    for(const [source,ghost] of this.occlusionPasses){
+      ghost.position.copy(source.position);ghost.scale.copy(source.scale);ghost.center.copy(source.center);
+      ghost.material.rotation=source.material.rotation;
+      ghost.material.map=source.material.map;
+      ghost.visible=source.visible;
+    }
     this.renderer.render(this.scene, this.camera);
 
     if (this.isSoftwareGl) {
@@ -1045,13 +1222,26 @@ export class TownEngine {
 
     audioSynth.setRainAmbience(false);
     this.clearDynamicZoneProps();
-    if (this.activeZone) this.activeZone.dispose();
+    this.releaseZone();
+    window.removeEventListener('blur',this.onBlur);
+    this.dynamicPetResources.forEach(o=>o.dispose());
+    this.environment.dispose();
+    this.sunLight.shadow.dispose();
+    this.actorImages.cat?.dispose();
+    this.actorImages.player?.dispose();
+    for(const item of [this.playerShadow,this.catShadow]){
+      item.geometry.dispose();
+      (item.material as THREE.Material).dispose();
+    }
+    for(const [,ghost] of this.occlusionPasses)ghost.material.dispose();
+    this.playerSprite.material.dispose();this.catSprite.material.dispose();
     this.linFrames.dispose();
     this.catFrames.dispose();
     this.contactShadowTex.dispose();
     this.assetLoader.dispose();
     this.weatherPoints.geometry.dispose();
     this.weatherMat.dispose();
+    releaseMaterials();
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);

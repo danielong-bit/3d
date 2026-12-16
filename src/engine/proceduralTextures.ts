@@ -23,7 +23,7 @@ export interface MaterialTextureSet {
   roughnessMap?: THREE.CanvasTexture;
 }
 
-export function createBrickWallTextures(
+function draw_createBrickWallTextures(
   maxAnisotropy: number,
   tint: 'grey' | 'plaster' | 'templeRed' = 'grey'
 ): MaterialTextureSet {
@@ -157,7 +157,7 @@ export function createBrickWallTextures(
   return { map, bumpMap };
 }
 
-export function createFlagstoneTextures(maxAnisotropy: number): MaterialTextureSet {
+function draw_createFlagstoneTextures(maxAnisotropy: number): MaterialTextureSet {
   const size = 512;
   const [cCanvas, cCtx] = createCanvas(size, size);
   const [bCanvas, bCtx] = createCanvas(size, size);
@@ -201,6 +201,33 @@ export function createFlagstoneTextures(maxAnisotropy: number): MaterialTextureS
     }
   }
 
+  // Worn slate edges, mineral streaks, pitted highlights and water collecting in joints.
+  for(let i=0;i<9800;i++){
+    const x=rand()*size,y=rand()*size;
+    const bright=rand()>.5;
+    cCtx.fillStyle=bright?'#a7bac038':'#07152152';
+    cCtx.fillRect(x,y,1+rand()**4*19,.6+rand()*1.8);
+    bCtx.fillStyle=bright?'#ffffff12':'#00000021';bCtx.fillRect(x,y,2+rand()*5,1.4);
+  }
+  for(let i=0;i<29;i++){
+    let x=rand()*size,y=Math.floor(rand()*8)*64;
+    cCtx.beginPath();cCtx.moveTo(x,y);
+    for(let j=0;j<6;j++){x+=rand()*16-6;y+=rand()*6;cCtx.lineTo(x,y)}
+    cCtx.strokeStyle='#1519179c';cCtx.lineWidth=1.4;cCtx.stroke();
+  }
+  const grain=cCtx.getImageData(0,0,size,size);
+  const b=bCtx.getImageData(0,0,size,size);
+  const r=rCtx.getImageData(0,0,size,size);
+  for(let i=0;i<size*size;i++){
+    const x=i%size,y=i>>9;
+    const v=rand()-.5, veins=Math.sin(x*.11+y*.12+4*Math.sin(y*.073))*Math.sin(x*.052-y*.17);
+    for(let j=i*4;j<i*4+3;j++){
+      grain.data[j]+=v*31+veins*9-12;
+      b.data[j]+=v*21+veins*7;
+      r.data[j]+=v*58+veins*54;
+    }
+  }
+  cCtx.putImageData(grain,0,0);bCtx.putImageData(b,0,0);rCtx.putImageData(r,0,0);
   // Moss & dirt in cracks
   for (let i = 0; i < 40; i++) {
     const px = rand() * size;
@@ -228,7 +255,7 @@ export function createFlagstoneTextures(maxAnisotropy: number): MaterialTextureS
   return { map, bumpMap, roughnessMap };
 }
 
-export function createRoofTileTexture(maxAnisotropy: number): MaterialTextureSet {
+function draw_createRoofTileTexture(maxAnisotropy: number): MaterialTextureSet {
   const size = 256;
   const [cCanvas, cCtx] = createCanvas(size, size);
   const [bCanvas, bCtx] = createCanvas(size, size);
@@ -486,4 +513,26 @@ export function createContactShadowTexture(): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+const sharedMaterials=new Map<string,MaterialTextureSet>();
+function shared<T extends unknown[]>(draw:(...args:T)=>MaterialTextureSet){
+  return (...args:T)=>{
+    const key=draw.name+JSON.stringify(args);
+    let set=sharedMaterials.get(key);
+    if(!set){
+      set=draw(...args);
+      sharedMaterials.set(key,set);
+      for(const tex of Object.values(set))tex.userData.shared=true;
+    }
+    for(const tex of Object.values(set))tex.repeat.set(1,1);
+    return set;
+  };
+}
+export const createBrickWallTextures=shared(draw_createBrickWallTextures);
+export const createRoofTileTexture=shared(draw_createRoofTileTexture);
+export const createFlagstoneTextures=shared(draw_createFlagstoneTextures);
+export function releaseMaterials(){
+  for(const set of sharedMaterials.values())for(const tex of Object.values(set))tex.dispose();
+  sharedMaterials.clear();
 }

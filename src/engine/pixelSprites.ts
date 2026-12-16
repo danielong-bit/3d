@@ -198,67 +198,45 @@ function drawBlackCatFrame(
   alert: boolean
 ): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 24;
-  canvas.height = 20;
-  const ctx = canvas.getContext('2d')!;
-  ctx.imageSmoothingEnabled = false;
-
-  if (facing === 'left') {
-    ctx.translate(24, 0);
-    ctx.scale(-1, 1);
+  canvas.width=48; canvas.height=40;
+  const c=canvas.getContext('2d')!;
+  if(facing==='left'){c.translate(48,0);c.scale(-1,1)}
+  const ink='#100e18',fur='#24212b',rim='#5b5967',light='#958977';
+  function poly(color:string,...points:number[]){
+    c.fillStyle=color;c.beginPath();c.moveTo(points[0],points[1]);
+    for(let i=2;i<points.length;i+=2)c.lineTo(points[i],points[i+1]);
+    c.closePath();c.fill();
   }
-
-  const coat = '#141318';
-  const hi = '#2a2833';
-  const eye = alert ? '#f5b83d' : '#7fe089';
-  const bell = '#cfa24a';
-
-  if (alert) {
-    // Arched bristled back (炸毛预警态)
-    px(ctx, 6, 6, 10, 6, coat);
-    px(ctx, 8, 5, 6, 2, hi); // bristled spine fur
-    // Puffed upright tail
-    px(ctx, 3, 3, 3, 8, coat);
-    px(ctx, 4, 2, 2, 2, hi);
-    // Rigid legs
-    px(ctx, 7, 12, 2, 6, coat);
-    px(ctx, 14, 12, 2, 6, coat);
-    // Alert head & ears
-    px(ctx, 15, 7, 6, 6, coat);
-    px(ctx, 15, 5, 2, 2, coat);
-    px(ctx, 19, 5, 2, 2, coat);
-    px(ctx, 17, 9, 2, 2, eye);
-    px(ctx, 20, 9, 1, 2, eye);
-    // Brass spirit bell
-    px(ctx, 15, 13, 2, 2, bell);
-  } else {
-    // Normal sleek walking / sitting black cat
-    const legShift = step % 2 === 0 ? 0 : 1;
-    px(ctx, 6, 10, 10, 5, coat);
-    px(ctx, 8, 10, 6, 1, hi);
-    // Curved tail
-    px(ctx, 3, 7, 3, 2, coat);
-    px(ctx, 5, 9, 2, 3, coat);
-    // Legs
-    px(ctx, 7 + legShift, 15, 2, 4, coat);
-    px(ctx, 13 - legShift, 15, 2, 4, coat);
-    // Head
-    px(ctx, 14, 7, 6, 6, coat);
-    px(ctx, 15, 5, 2, 2, coat);
-    px(ctx, 18, 5, 2, 2, coat);
-    // Eyes
-    px(ctx, 18, 9, 2, 1, eye);
-    // Red collar & bronze bell
-    px(ctx, 14, 12, 4, 1, '#8c2822');
-    px(ctx, 16, 13, 2, 2, bell);
+  const gait=[0,3,0,-3][step], up=alert?4:0;
+  for(const side of [-1,1])for(const leg of [-1,1]){
+    const hip=25+leg*8+side*1.5, foot=hip+gait*leg*side, y=39-(side===1&&step%2===1?2:side<0?1:0);
+    poly(ink,hip-3,25,hip+2,24,foot+1,y-3,foot+3,y-2,foot+3,y,foot-2,y,foot-2,y-4,hip-3,32);
+    if(side>0)px(c,Math.round(foot),y-2,2,1,rim);
   }
-
+  c.strokeStyle=fur;c.lineWidth=4;c.lineCap='round';c.beginPath();c.moveTo(19,24);
+  if(alert)c.bezierCurveTo(2,14,15,3,4,4);
+  else c.bezierCurveTo(-2,24,13,9+step,4,12+step);
+  c.stroke();
+  poly(ink,13,27,14,19-up,19,16-up,28,16-up,33,17,38,19,35,29,30,31,26,29,19,31,14,33);
+  poly(fur,14,26,15,20-up,19,17-up,27,17-up,34,20,30,26,24,25,21,24,17,29);
+  poly(rim,15,20-up,18,16-up,26,16-up,30,18-up,20,18-up);
+  poly(ink,28,6,34,11,39,10,44,5,44,14,46,17,44,21,40,24,34,24,28,20,27,15);
+  poly(fur,29,10,33,13,40,11,43,8,43,14,45,17,42,20,38,22,31,19,29,15);
+  poly('#9b5355',29,8,33,12,30,13);poly('#9b5355',43,8,43,12,40,12);
+  px(c,33,11,6,1,rim);px(c,30,12,3,1,rim);
+  for(const x of [33,41]){
+    px(c,x,15,alert?3:2,alert?4:3,alert?'#ff9828':'#eed182');
+    px(c,x,15,1,1,'#ffffc8');
+  }
+  px(c,38,19,2,1,light);px(c,43,20,4,1,rim);px(c,27,19,5,1,rim);
+  poly('#b32d31',28,20,34,23,39,23,37,25,31,25,28,23);
+  px(c,34,25,4,4,'#c17b29');px(c,35,25,2,3,'#fff7aa');px(c,34,28,4,1,'#644025');
   return makePixelTexture(canvas);
 }
 
 export function createBlackCatSprites(): CatSpriteFrames {
-  const left = [drawBlackCatFrame('left', 0, false), drawBlackCatFrame('left', 1, false)];
-  const right = [drawBlackCatFrame('right', 0, false), drawBlackCatFrame('right', 1, false)];
+  const left=[0,1,2,3].map(i=>drawBlackCatFrame('left',i,false));
+  const right=[0,1,2,3].map(i=>drawBlackCatFrame('right',i,false));
   const alertLeft = drawBlackCatFrame('left', 0, true);
   const alertRight = drawBlackCatFrame('right', 0, true);
 
@@ -576,14 +554,34 @@ export function createThreeStateNpcSprites(archetype: CoreNpcArchetype): ThreeSt
       accent = '#c79546';
     }
 
-    // Feet
-    px(ctx, 11, 41, 4, 5, outline);
-    px(ctx, 17, 41, 4, 5, outline);
-
-    // Body
-    px(ctx, 9, 18, 14, 24, outline);
-    px(ctx, 10, 19, 12, 22, robe);
-    px(ctx, 13, 21, 6, 17, accent);
+    for(const side of [-1,1]){
+      const col=side<0?11:17;
+      px(ctx,col,38,4,7,outline);
+      px(ctx,col+1,39,2,5,'#312b2e');
+      px(ctx,col+(side<0?-1:0),44,5,2,outline);
+      px(ctx,col+(side<0?-1:1),44,4,1,'#665349');
+    }
+    for(let y=16;y<=41;y++){
+      const w=y<20?4+y-16:Math.floor(5+(y-20)/7);
+      px(ctx,16-w,y,2*w,1,outline);
+      if(y===41)break;
+      px(ctx,17-w,y,2*w-2,1,robe);
+      px(ctx,17-w,y,2,1,'#fff2b21f');
+      px(ctx,13+w,y,2,1,'#0905126b');
+      if(y>24)px(ctx,18,y,1,1,'#11091566');
+      if(y>26&&y<40&&archetype==='noodle_chef')px(ctx,13,y,7,1,accent);
+      if(y>=19&&y<=30){
+        const a= Math.min(9,6+Math.floor((y-18)/3));
+        for(const x of [15-a,13+a]){
+          px(ctx,x,y,4,1,outline);
+          px(ctx,x+1,y,2,1,y>28?skin:robe);
+          if(y===28)px(ctx,x,y,4,1,accent);
+        }
+      }
+    }
+    for(let i=0;i<5;i++){px(ctx,12+i,17+i,2,1,accent);px(ctx,19-i,17+i,1,1,accent)}
+    px(ctx,11,25,10,2,'#25191b');px(ctx,15,25,3,2,'#9d7546');
+    for(const y of [22,24,29,34])px(ctx,16,y,1,1,accent);
 
     // Special props per archetype
     if (archetype === 'watchman') {
@@ -604,8 +602,22 @@ export function createThreeStateNpcSprites(archetype: CoreNpcArchetype): ThreeSt
     }
 
     // Head
-    px(ctx, 10, 6, 12, 12, outline);
-    px(ctx, 11, 7, 10, 10, skin);
+    for(let y=5;y<=17;y++){
+      const w=[3,5,6,6,6,6,6,6,6,5,5,4,3][y-5];
+      px(ctx,16-w,y,w*2,1,outline);
+      px(ctx,17-w,y,w*2-2,1,skin);
+      px(ctx,14+w,y,1,1,'#703f3659');
+    }
+    if(archetype!=='monk'){
+      const hair=archetype==='doctor'?'#665451':outline;
+      px(ctx,11,7,10,2,hair);px(ctx,10,8,2,5,hair);px(ctx,20,8,2,5,hair);
+      px(ctx,13,5,6,2,hair);px(ctx,12,6,8,1,hair);px(ctx,12,9,2,1,hair);
+      px(ctx,12,7,4,1,'#92817488');px(ctx,12,10,3,1,'#4d3935');px(ctx,17,10,3,1,'#4d3935');
+      if(archetype==='doctor'||archetype==='watchman'){
+        px(ctx,13,15,6,2,hair);px(ctx,14,17,4,2,hair);px(ctx,15,19,2,2,hair);px(ctx,15,16,1,3,'#bdad96');
+      }
+    }
+
 
     if (archetype === 'boatman') {
       px(ctx, 6, 5, 20, 4, hatColor ?? '#7d6640');

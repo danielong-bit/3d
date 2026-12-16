@@ -1,5 +1,5 @@
-import { ZoneId } from '../data/worldMap';
-import { EquippedMap } from '../data/itemsAndEquipment';
+import { ZoneId,ZONE_BY_ID } from '../data/worldMap';
+import { EquippedMap, INITIAL_EQUIPPED, EQUIPMENT_CATALOG, CONSUMABLE_CATALOG } from '../data/itemsAndEquipment';
 
 export type EndingId = 'true_dawn' | 'normal_burn' | 'bad_bliss';
 
@@ -39,8 +39,9 @@ export const ENDING_CATALOG: Record<EndingId, EndingArchiveInfo> = {
   },
 };
 
+export const SAVE_VERSION = 2;
 export interface ProgressSaveData {
-  version: 1;
+  version: typeof SAVE_VERSION;
   savedAt: number;
   currentAct: number;
   bloodSeals: number;
@@ -95,34 +96,50 @@ export const DEFAULT_GLOBAL_META: GlobalMetaData = {
   isMuted: false,
 };
 
-export function hasProgressSave(): boolean {
-  try {
-    return Boolean(
-      window.localStorage.getItem(PROGRESS_KEY) ||
-        window.localStorage.getItem(LEGACY_PROGRESS_KEY)
-    );
-  } catch {
-    return false;
-  }
-}
-
+const dict=(v:unknown):v is Record<string,any>=>v!==null && typeof v==='object'&&!Array.isArray(v);
+const ids=(v:unknown):string[]=>Array.isArray(v)?[...new Set(v.filter(x=>typeof x==='string'))]:[];
+const validZone=(v:string):v is ZoneId=>Object.hasOwn(ZONE_BY_ID,v);
+const stages=(v:unknown):Record<string,number[]>=>!dict(v)?{}:Object.fromEntries(Object.entries(v).filter(([k,a])=>k.startsWith('npc_')&&Array.isArray(a)).map(([k,a])=>[k,a.filter((n:number)=>[0,1,2].includes(n))]));
+export function hasProgressSave(){return !!loadProgressSave()}
 export function loadProgressSave(): Partial<ProgressSaveData> | null {
-  try {
-    const raw =
-      window.localStorage.getItem(PROGRESS_KEY) ??
-      window.localStorage.getItem(LEGACY_PROGRESS_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw) as Partial<ProgressSaveData>;
-  } catch {
-    return null;
+  for(const key of [PROGRESS_KEY,LEGACY_PROGRESS_KEY]){
+    try{
+      const raw=localStorage.getItem(key);
+      if(!raw)continue;
+      const p=JSON.parse(raw);
+      if(!dict(p)||(!Number.isFinite(p.currentAct)&&!validZone(p.currentZone)&&!Array.isArray(p.inventoryIds)))continue;
+      const out:Partial<ProgressSaveData>={version:SAVE_VERSION, currentAct:1,currentZone:'zone_9_archway'};
+      for(const [key,max] of Object.entries({currentAct:5,bloodSeals:3,templeStage:2,hp:999,yang:999,sanity:100,savedAt:8640000000000000,coins:9999999,hellNotes:9999999})){
+        if(Number.isFinite(p[key]))Object.assign(out,{[key]:Math.max(['hp','currentAct'].includes(key)?1:0,Math.min(max,Math.floor(p[key])))});
+      }
+      if(validZone(p.currentZone))out.currentZone=p.currentZone;
+      if(['sunny','rain','ash'].includes(p.weather))out.weather=p.weather;
+      for(const key of ['bossDefeated','templeCenserLit','schoolIronGateUnlocked'])if(typeof p[key]==='boolean')Object.assign(out,{[key]:p[key]});
+      for(const key of ['inventoryIds','solvedPuzzles','collectedWarmthIds','claimedChoiceKeys'])if(Array.isArray(p[key]))Object.assign(out,{[key]:ids(p[key])});
+      if(Array.isArray(p.ownedEquipmentIds))out.ownedEquipmentIds=ids(p.ownedEquipmentIds).filter(k=>Object.hasOwn(EQUIPMENT_CATALOG,k));
+      if(Array.isArray(p.discoveredZones))out.discoveredZones=ids(p.discoveredZones).filter(validZone);
+      out.seenNpcStages=stages(p.seenNpcStages);
+      if(dict(p.consumables))out.consumables=Object.fromEntries(Object.entries(p.consumables).filter(([k,v])=>Object.hasOwn(CONSUMABLE_CATALOG,k)&&Number.isSafeInteger(v)&&v>=0));
+      if(Array.isArray(p.quickConsumableSlots))out.quickConsumableSlots=Array.from({length:4},(_,i)=>{const k=p.quickConsumableSlots[i];return typeof k==='string'&&Object.hasOwn(CONSUMABLE_CATALOG,k)?k:null});
+      if(dict(p.equipped)){
+        const gear={...INITIAL_EQUIPPED};
+        for(const slot of Object.keys(gear) as (keyof EquippedMap)[]){
+          const k=p.equipped[slot];
+          if(k===null||(typeof k==='string'&&EQUIPMENT_CATALOG[k]?.slot===slot))gear[slot]=k;
+        }
+        out.equipped=gear;
+      }
+      return out;
+    }catch{continue}
   }
+  return null;
 }
 
 export function saveProgressSave(data: Omit<ProgressSaveData, 'version' | 'savedAt'>): ProgressSaveData | null {
   try {
     const payload: ProgressSaveData = {
       ...data,
-      version: 1,
+      version: SAVE_VERSION,
       savedAt: Date.now(),
     };
     window.localStorage.setItem(PROGRESS_KEY, JSON.stringify(payload));
@@ -148,16 +165,16 @@ export function loadGlobalMeta(): GlobalMetaData {
     const parsed = JSON.parse(raw) as Partial<GlobalMetaData>;
     return {
       ...DEFAULT_GLOBAL_META,
-      ...parsed,
+      masterVolume:Number.isFinite(parsed.masterVolume)?Math.min(1,Math.max(0,parsed.masterVolume!)):.72, isMuted:parsed.isMuted===true, totalClears:Number.isSafeInteger(parsed.totalClears)?parsed.totalClears!:0,
       discoveredZones: Array.isArray(parsed.discoveredZones)
-        ? parsed.discoveredZones
+        ? ids(parsed.discoveredZones).filter(validZone)
         : DEFAULT_GLOBAL_META.discoveredZones,
       collectedWarmthIds: Array.isArray(parsed.collectedWarmthIds)
-        ? parsed.collectedWarmthIds
+        ? ids(parsed.collectedWarmthIds)
         : [],
-      seenNpcStages: parsed.seenNpcStages ?? {},
-      unlockedEndings: Array.isArray(parsed.unlockedEndings) ? parsed.unlockedEndings : [],
-      endingTimestamps: parsed.endingTimestamps ?? {},
+      seenNpcStages: stages(parsed.seenNpcStages),
+      unlockedEndings: Array.isArray(parsed.unlockedEndings) ? parsed.unlockedEndings.filter(k=>typeof k==="string"&&Object.hasOwn(ENDING_CATALOG,k)) : [],
+      endingTimestamps: dict(parsed.endingTimestamps)?Object.fromEntries(Object.entries(parsed.endingTimestamps).filter(([,v])=>Number.isFinite(v))):{},
     };
   } catch {
     return { ...DEFAULT_GLOBAL_META };

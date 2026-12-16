@@ -29,7 +29,7 @@ const LIN_EXPR_LABEL: Record<LinExpression, string> = {
 };
 
 export const DialogueOverlay: React.FC<DialogueOverlayProps> = ({ npcId, stage }) => {
-  const { state, dispatch, closeOverlay, toggleSpiritVision } = useGameStore();
+  const { state, dispatch, closeOverlay } = useGameStore();
   const npc = NPC_BY_ID[npcId];
 
   const [queue, setQueue] = useState(() => npc?.scripts[stage].lines ?? []);
@@ -176,20 +176,7 @@ export const DialogueOverlay: React.FC<DialogueOverlayProps> = ({ npcId, stage }
           <span>{stageTitle}</span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => toggleSpiritVision()}
-          className={`px-3 py-1.5 flex items-center gap-1.5 text-[12px] tracking-wider transition-colors cursor-pointer whitespace-nowrap ${
-            state.isSpiritVision
-              ? 'bronze-panel-crimson text-[#f7b2a6]'
-              : 'bronze-panel text-[#e2cba1] hover:border-[#e3be7c]'
-          }`}
-          style={{ borderRadius: '4px' }}
-          title="对话中亦可切换黑猫灵视窥探真容"
-        >
-          <Eye className="w-3.5 h-3.5" />
-          <span>{state.isSpiritVision ? '关闭灵视 (Q)' : '开启灵视 (Q)'}</span>
-        </button>
+
 
         <button
           type="button"

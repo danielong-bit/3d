@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useReducer, useEffect, useCallback } from 'react';
 import { ZoneId, WORLD_ZONES } from '../data/worldMap';
-import { PaperBridePuzzleId } from '../data/questsAndGates';
+import { PaperBridePuzzleId, repairQuestItems } from '../data/questsAndGates';
 import { NpcFormStage } from '../data/assetRegistry';
 import { WARMTH_MEMORIES } from '../data/warmthMemories';
 import { CORE_NPCS } from '../data/npcs';
@@ -196,6 +196,7 @@ function hydrateFromProgressSave(globalMeta: GlobalMetaData, appScreen: AppScree
   return {
     ...base,
     ...parsed,
+    inventoryIds: repairQuestItems(parsed.inventoryIds ?? [], parsed.solvedPuzzles ?? []),
     appScreen,
     activeEnding: null,
     globalMeta,
@@ -275,7 +276,7 @@ function persistRunSnapshot(state: GameState): number | null {
     bloodSeals: state.bloodSeals,
     templeStage: state.templeStage,
     weather: state.weather,
-    hp: Math.round(state.hp),
+    hp: Math.round(state.hp || state.maxHp),
     yang: Math.round(state.yang),
     sanity: Math.round(state.sanity),
     inventoryIds: state.inventoryIds,
@@ -365,7 +366,7 @@ function gameReducer(state: GameState, action: GameAction): GameState {
         ...state,
         lastSavedAt: savedAt,
         globalMeta: nextMeta,
-        toast: '已将当前进度写入本地古卷存档（跨周目图鉴已同步）。',
+        toast: savedAt?'进度已保存。':'存档失败，请检查本地存储空间和权限。',
       };
     }
     case 'MANUAL_LOAD': {
@@ -564,6 +565,9 @@ function gameReducer(state: GameState, action: GameAction): GameState {
       };
     }
     case 'RECORD_NPC_STAGE': {
+      if (action.npcId === 'npc_jiang_boatman' && state.currentAct >= 2 && !state.claimedChoiceKeys.includes('pier_spoke_after_act2')) {
+        state = { ...state, claimedChoiceKeys: [...state.claimedChoiceKeys, 'pier_spoke_after_act2'] };
+      }
       const prevStages = state.seenNpcStages[action.npcId] ?? [];
       if (prevStages.includes(action.stage)) return state;
       const nextSeen = {
@@ -857,10 +861,21 @@ const GameContext = createContext<GameContextValue | null>(null);
 export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, dispatch] = useReducer(gameReducer, undefined, loadInitialState);
 
+  const live=React.useRef(state);
+  live.current=state;
+  useEffect(()=>{
+    const save=()=>live.current.appScreen!=='playing'||!!persistRunSnapshot(live.current);
+    const desktop=(window as Window & {mingdengDesktop?:{onBeforeClose:(fn:()=>boolean)=>()=>void}}).mingdengDesktop;
+    const off=desktop?.onBeforeClose(save);
+    window.addEventListener('pagehide',save);
+    return ()=>{off?.();window.removeEventListener('pagehide',save)};
+  },[]);
+
   // Silent auto-save on key gameplay milestones while actively playing
   useEffect(() => {
     if (state.appScreen !== 'playing') return;
-    persistRunSnapshot(state);
+    const saved=persistRunSnapshot(state);
+    window.dispatchEvent(new CustomEvent("lingfo:saved",{detail:saved}));
     mergeRunIntoGlobalMeta({
       discoveredZones: state.discoveredZones,
       collectedWarmthIds: state.collectedWarmthIds,
@@ -902,7 +917,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     if (state.appScreen !== 'playing') return;
     const interval = window.setInterval(() => {
-      const pauseDrain =
+      const pauseDrain = state.debugPanelOpen || !!state.dialogue || state.hp<=0 ||
         state.ceremony !== null ||
         (state.activeOverlay !== null && state.activeOverlay.type !== 'paperBride');
       if (pauseDrain) return;
@@ -927,7 +942,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => window.clearInterval(interval);
   }, [
     state.appScreen,
-    state.isSpiritVision,
+    state.isSpiritVision, state.debugPanelOpen,state.dialogue,state.hp,
     state.activeOverlay,
     state.ceremony,
     state.yang,

@@ -1,9 +1,11 @@
+import {ReleasePanel} from './ReleasePanel';
+import type {TownEngine} from '../../engine/TownEngine';
 import React from 'react';
 import { X } from 'lucide-react';
 import { useGameStore, WeatherMode } from '../../store/gameStore';
 import { WORLD_ZONES } from '../../data/worldMap';
 
-export const DebugOverlay: React.FC = () => {
+export const DebugOverlay = ({engine}:{engine:TownEngine|null}) => {
   const { state, dispatch, teleportToZone } = useGameStore();
   if (!state.debugPanelOpen) return null;
 
@@ -16,7 +18,7 @@ export const DebugOverlay: React.FC = () => {
 
   return (
     <aside
-      className="fixed top-16 right-4 z-50 w-[300px] bronze-panel p-4 text-[12px] text-[#dfd0b8] space-y-3.5 pointer-events-auto"
+      className="fixed top-4 right-4 z-[180] w-[320px] max-h-[94vh] overflow-y-auto antique-scroll bronze-panel p-4 text-[12px] text-[#dfd0b8] space-y-3.5 pointer-events-auto"
       style={{ borderRadius: '4px' }}
       aria-label="开发者验收调试面板"
     >
@@ -34,7 +36,7 @@ export const DebugOverlay: React.FC = () => {
         </button>
       </div>
 
-      {/* Quick Act Jump */}
+      <ReleasePanel engine={engine}/>
       <div>
         <div className="text-[11px] text-[#a89270] mb-1.5">
           快捷跳转幕次（当前第 <strong className="font-mono-num text-[#e6c484]">{state.currentAct}</strong> 幕 · 血封 {state.bloodSeals}/3 · 古寺阶段 {state.templeStage}/2）

@@ -17,6 +17,18 @@ export interface ConsumableItem {
 }
 
 export const CONSUMABLE_CATALOG: Record<string, ConsumableItem> = {
+  cons_apothecary_broth: {
+    id: 'cons_apothecary_broth',
+    name: '安神驱邪汤',
+    shortLabel: '安神汤',
+    categoryTag: '消耗品 · 回元',
+    iconGlyph: '汤',
+    effectSummary: '恢复命火 +60、阳火 +50。',
+    lore: '百草堂最后一碗赠药。碗底刻着一行小字，愿来年不再有人挨冻。',
+    hpRestore: 60,
+    yangRestore: 50,
+    usable: true,
+  },
   cons_cinnabar_talisman: {
     id: 'cons_cinnabar_talisman',
     name: '朱砂黄符',
@@ -185,7 +197,7 @@ export const EQUIPMENT_CATALOG: Record<string, EquipmentItem> = {
     fogPierce: 16,
     gearScore: 220,
     specialEffectText: '江南细雨与【黑猫灵视】状态下，阳火流失速度降低 50%！',
-    lore: '纸扎铺孙掌柜以朱砂桐油手绘的二十四骨油纸伞，伞面暗印镇煞云纹，雨打不湿、阴气不侵。',
+    lore: '沈先生常借给孩子的二十四骨油纸伞，伞面暗印镇煞云纹，雨打不湿、阴气不侵。',
     yangDrainMultiplier: 0.5,
     oilLampRangeBonus: 1.5,
   },
@@ -201,7 +213,7 @@ export const EQUIPMENT_CATALOG: Record<string, EquipmentItem> = {
     fogPierce: 30,
     gearScore: 245,
     specialEffectText: '大幅提升阴抗与破雾属性，直视禁忌畸变态时惊魂损耗减半。',
-    lore: '沈先生从古刹旧殿捡回的镇坛法尺，虽断去一寸，尺身密宗铭文仍隐隐发烫。',
+    lore: '孙大夫藏在百子柜里的镇坛法尺，虽断去一寸，尺身密宗铭文仍隐隐发烫。',
     eldritchResistBonus: 0.5,
     oilLampRangeBonus: 2.5,
   },
@@ -369,7 +381,7 @@ export const EQUIPMENT_CATALOG: Record<string, EquipmentItem> = {
     fogPierce: 35,
     gearScore: 260,
     specialEffectText: '黑猫灵视穿透力与预警感应大幅增强，阳火消耗额外降低 20%！',
-    lore: '智净法师昔年系于灵猫颈间的古老青铜引灵铃，轻摇一声，百丈浓雾应声退避。',
+    lore: '老蒋自船头取下的古老青铜引灵铃，轻摇一声，百丈浓雾应声退避。',
     yangDrainMultiplier: 0.8,
     oilLampRangeBonus: 2.0,
   },

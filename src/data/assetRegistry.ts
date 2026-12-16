@@ -15,20 +15,20 @@ export interface AssetEntry {
   label: string;
 }
 
-const LIN_BUST_GENERATED = '/src/assets/images/lin_xiaozhan_portrait_1797408159588.jpg';
-const LIN_FULLBODY_GENERATED = '/src/assets/images/lin_xiaozhan_fullbody_1797409868300.jpg';
-const NPC_ZHIJING_GENERATED = '/src/assets/images/npc_zhijing_monk_1797409869306.jpg';
-const NPC_SUN_PAPER_GENERATED = '/src/assets/images/npc_paper_boss_sun_1797409870031.jpg';
-const SCENE_ALLEY_GENERATED = '/src/assets/images/paper_bride_alley_wall_1797408162289.jpg';
-const SCENE_PAPER_SHOP_GENERATED = '/src/assets/images/paper_bride_shop_door_1797408160169.jpg';
-const TITLE_BACKDROP_GENERATED = '/src/assets/images/title_lingfo_archway_rain_1797410828536.jpg';
-const BOSS_BUDDHA_GENERATED = '/src/assets/images/boss_thousand_arm_buddha_1797410828676.jpg';
-const ENDING_DAWN_GENERATED = '/src/assets/images/ending_dawn_lantern_1797410827313.jpg';
+import LIN_BUST_GENERATED from '../assets/lin.png';
+import LIN_FULLBODY_GENERATED from '../assets/full.png';
+import NPC_ZHIJING_GENERATED from '../assets/images/npc_zhijing_monk_1797409869306.jpg';
+import NPC_SUN_PAPER_GENERATED from '../assets/images/npc_paper_boss_sun_1797409870031.jpg';
+import SCENE_ALLEY_GENERATED from '../assets/images/paper_bride_alley_wall_1797408162289.jpg';
+import SCENE_PAPER_SHOP_GENERATED from '../assets/images/paper_bride_shop_door_1797408160169.jpg';
+import TITLE_BACKDROP_GENERATED from '../assets/images/title_lingfo_archway_rain_1797410828536.jpg';
+import BOSS_BUDDHA_GENERATED from '../assets/images/boss_thousand_arm_buddha_1797410828676.jpg';
+import ENDING_DAWN_GENERATED from '../assets/images/ending_dawn_lantern_1797410827313.jpg';
 
 export const ASSET_REGISTRY = {
   titleBackdrop(): AssetEntry {
     return {
-      externalUrl: '/assets/ui/title_backdrop.png',
+      externalUrl: './assets/ui/title_backdrop.png',
       generatedUrl: TITLE_BACKDROP_GENERATED,
       fallbackKey: 'scene_zone_9_archway_spirit',
       label: '明灯传·灵佛镇雨夜牌坊',
@@ -37,7 +37,7 @@ export const ASSET_REGISTRY = {
 
   bossForm(stage: BossFormStage): AssetEntry {
     return {
-      externalUrl: `/assets/boss/mahavira_boss_stage${stage}.png`,
+      externalUrl: `./assets/boss/mahavira_boss_stage${stage}.png`,
       generatedUrl: BOSS_BUDDHA_GENERATED,
       fallbackKey: `boss_stage_${stage}`,
       label: `千手肉佛形态 ${stage}`,
@@ -46,7 +46,7 @@ export const ASSET_REGISTRY = {
 
   endingArt(endingId: EndingId): AssetEntry {
     return {
-      externalUrl: `/assets/endings/ending_${endingId}.png`,
+      externalUrl: `./assets/endings/ending_${endingId}.png`,
       generatedUrl:
         endingId === 'true_dawn'
           ? ENDING_DAWN_GENERATED
@@ -60,7 +60,7 @@ export const ASSET_REGISTRY = {
 
   linPortrait(expr: LinExpression): AssetEntry {
     return {
-      externalUrl: `/assets/portraits/lin_xiaozhan_${expr}.png`,
+      externalUrl: `./assets/portraits/lin_xiaozhan_${expr}.png`,
       generatedUrl: LIN_BUST_GENERATED,
       fallbackKey: `lin_${expr}`,
       label: `林小盏（${expr}）`,
@@ -69,7 +69,7 @@ export const ASSET_REGISTRY = {
 
   linFullBody(): AssetEntry {
     return {
-      externalUrl: '/assets/portraits/lin_xiaozhan_fullbody.png',
+      externalUrl: './assets/portraits/lin_xiaozhan_fullbody.png',
       generatedUrl: LIN_FULLBODY_GENERATED,
       fallbackKey: 'lin_fullbody',
       label: '林小盏全身立绘',
@@ -78,7 +78,7 @@ export const ASSET_REGISTRY = {
 
   blackCatPortrait(): AssetEntry {
     return {
-      externalUrl: '/assets/portraits/black_cat.png',
+      externalUrl: './assets/portraits/black_cat.png',
       fallbackKey: 'black_cat',
       label: '随行黑猫',
     };
@@ -93,7 +93,7 @@ export const ASSET_REGISTRY = {
       generatedUrl = NPC_SUN_PAPER_GENERATED;
     }
     return {
-      externalUrl: `/assets/portraits/${npcId}_${stageSuffix}.png`,
+      externalUrl: `./assets/portraits/${npcId}_${stageSuffix}.png`,
       generatedUrl,
       fallbackKey: `${npcId}_${stage}`,
       label: `${npcId}_${stageSuffix}`,
@@ -102,7 +102,7 @@ export const ASSET_REGISTRY = {
 
   itemIcon(itemId: string): AssetEntry {
     return {
-      externalUrl: `/assets/items/${itemId}.png`,
+      externalUrl: `./assets/items/${itemId}.png`,
       fallbackKey: `item_${itemId}`,
       label: itemId,
     };
@@ -120,7 +120,7 @@ export const ASSET_REGISTRY = {
       generatedUrl = BOSS_BUDDHA_GENERATED;
     }
     return {
-      externalUrl: `/assets/scenes/${zoneId}_${mode}.png`,
+      externalUrl: `./assets/scenes/${zoneId}_${mode}.png`,
       generatedUrl,
       fallbackKey: `scene_${zoneId}_${mode}`,
       label: `${zoneId}_${mode}`,

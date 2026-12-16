@@ -56,10 +56,46 @@ class LingfoSoundManager {
     return this.ctx;
   }
 
+  private fx = true;
+  private rainEnabled = true;
+  private score?: AudioBufferSourceNode;
+  private musicGain?: GainNode;
+  public configure(fx:boolean, rain:boolean) {
+    this.fx = fx;
+    this.rainEnabled = rain;
+    this.setRainAmbience(this.rainActive);
+  }
+  public unlock = () => { this.ensureContext() };
+  public prepareMusic(){
+    const ctx=this.ensureContext();
+    if(!ctx || !this.masterGain || this.score) return;
+    const sr=22050, buffer=ctx.createBuffer(1,24*sr,sr), wave=buffer.getChannelData(0);
+    for(const [start,hz] of [[0,146.83],[2.3,220],[3.5,293.66],[6,329.63],[8,220],[11,196],[12,98],[14.5,146.83],[16,220],[16.8,196],[18.5,146.83]]){
+      for(let i=0; i<5*sr; i++){
+        const t=i/sr, a=t*hz*Math.PI*2;
+        wave[Math.round(start*sr)+i]+=.082*Math.min(1,t*45)*Math.exp(-1.28*t)*(Math.sin(a)+.34*Math.sin(2.003*a)+.14*Math.sin(3.01*a));
+      }
+    }
+    const src=ctx.createBufferSource(), gain=ctx.createGain();
+    src.buffer=buffer; src.loop=true; src.connect(gain); gain.connect(this.masterGain);
+    this.score=src; this.musicGain=gain; src.start();
+    this.setRainAmbience(true);
+  }
+  public scoreLevel(level:number){
+    if(this.ctx && this.musicGain) this.musicGain.gain.setTargetAtTime(level,this.ctx.currentTime,.22);
+  }
+  public buzz(){
+    const ctx=this.ensureContext(), out=this.getOutput();
+    if(!ctx || !out || ctx.state!=='running')return;
+    const osc=ctx.createOscillator(), env=ctx.createGain(), t=ctx.currentTime;
+    osc.type='sawtooth'; osc.frequency.value=105; osc.frequency.setValueAtTime(198,t+.042);
+    env.gain.value=.063; env.gain.exponentialRampToValueAtTime(.0001,t+.123);
+    osc.connect(env).connect(out);osc.start();osc.stop(t+.125);
+  }
   private getOutput(): AudioNode | null {
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain) return null;
-    return this.masterGain;
+    return this.fx ? this.masterGain : null;
   }
 
   public getVolume(): number {
@@ -95,7 +131,7 @@ class LingfoSoundManager {
   /** Try playing an optional registered external .mp3; returns true if invoked */
   private tryPlayExternal(key: FolkloreSfxKey, gainScale = 1): boolean {
     const url = this.externalOverrides[key];
-    if (!url || this.muted) return false;
+    if (!url || this.muted || !this.fx) return false;
     try {
       const audio = new Audio(url);
       audio.volume = Math.max(0, Math.min(1, this.volume * gainScale));
@@ -109,7 +145,7 @@ class LingfoSoundManager {
   /** 江南细雨白噪音滤波氛围声 */
   public setRainAmbience(active: boolean) {
     this.rainActive = active;
-    if (!active) {
+    if (!active || !this.rainEnabled) {
       if (this.rainGain && this.ctx) {
         this.rainGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.45);
       }
@@ -117,7 +153,7 @@ class LingfoSoundManager {
     }
 
     const ctx = this.ensureContext();
-    const out = this.getOutput();
+    const out = this.masterGain;
     if (!ctx || !out) return;
 
     if (!this.rainSource) {

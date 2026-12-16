@@ -1,0 +1,26 @@
+.art-studio[open]{display:flex;flex-direction:column;margin:auto;width:min(1060px,95vw);height:min(710px,91vh);background:radial-gradient(ellipse at top,#2c241b,#110d0a 78%);color:#f4deb2;border:1px solid #9b794b;box-shadow:0 12px 60px #000a;line-height:1.5;font-size:14px;font-family:STSong,SimSun,serif}
+.art-studio::backdrop{background:#050605d9}
+.art-studio :is(header,main,footer){display:flex;align-items:center;gap:12px;padding:15px 20px}
+.art-studio h2{font-weight:bold;font-size:19px;letter-spacing:.12em}
+.art-studio small,.art-studio p{font-size:12px;color:#c9b18d}
+.art-studio p{margin-right:auto;overflow-wrap:anywhere}
+.art-studio input[type=search]{margin-left:auto;width:min(260px,31vw);border-bottom:1px solid #97784d;padding:6px}
+.art-studio main{flex:1;min-height:0;border-block:1px solid #95744970;align-items:stretch;padding:0;gap:0}
+.art-studio :is(nav,section){overflow:auto;scrollbar-color:#785c39 #16120e}
+.art-studio nav{width:140px;flex:none;padding-block:8px;background:#0a080688}
+.art-studio button{cursor:pointer;padding:9px 12px;border:1px solid transparent;white-space:nowrap}
+.art-studio button:disabled{opacity:.45;cursor:default}
+.art-studio button:hover,.art-studio button[aria-pressed=true]{background:#eab75a1f;border-color:#97764d}
+.art-studio nav button{display:flex;align-items:center;justify-content:space-between;width:100%;padding:12px 18px}
+.art-studio section{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));align-content:start;padding:20px;gap:12px;flex:1}
+.art-studio article{position:relative;background:radial-gradient(#30251b,#120f0c);border:1px solid #675239}
+.art-studio article[data-custom=true]{border-color:#eaca85}
+.art-studio article button:first-child{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:8px;padding:12px 4px;width:100%;min-height:142px;white-space:normal;font-size:13px}
+.art-studio img{width:100%;height:88px;object-fit:contain}
+.art-studio article button:first-child svg{margin:auto;color:#aa885c}
+.art-studio article .revert{position:absolute;right:1px;top:1px;background:#180e07}
+.art-studio footer button{border-color:#745933;font-size:13px}
+.art-studio footer button.apply{background:#dcb579;color:#180e07}
+[aria-label="双页行囊背包"]>.bronze-panel,[aria-label="林小盏七部位装备界面"]>.bronze-panel{background-color:#130e0a;background-position:center;background-size:cover}
+[aria-label="双页行囊背包"]>.bronze-panel{background-image:linear-gradient(#160f0988,#120c09b3),var(--bag,linear-gradient(#261a12,#140e0a))}
+[aria-label="林小盏七部位装备界面"]>.bronze-panel{background-image:linear-gradient(#160f0988,#120c09b3),var(--gear,linear-gradient(#261a12,#140e0a))}

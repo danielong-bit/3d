@@ -1,3 +1,6 @@
+import {ToastManager} from './components/ui/ToastManager';
+import {canUsePuzzleVision} from './data/questsAndGates';
+import {WARMTH_MEMORIES} from './data/warmthMemories';
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { GameProvider, useGameStore } from './store/gameStore';
 import { TownEngine } from './engine/TownEngine';
@@ -7,7 +10,7 @@ import { HotspotDefinition, evaluateHotspotGate } from './data/questsAndGates';
 import { NPC_BY_ID, computeNpcStage } from './data/npcs';
 import { computeCharacterStats } from './data/itemsAndEquipment';
 import { MahaviraBossVisualState } from './scenes/zoneMahaviraHall';
-import { TitleScreen } from './components/ui/TitleScreen';
+import { TitleScreen,Rain } from './components/ui/TitleScreen';
 import { PrologueSequence } from './components/ui/PrologueSequence';
 import { EndingOverlay } from './components/ui/EndingOverlay';
 import { SystemMenuModal } from './components/ui/SystemMenuModal';
@@ -44,6 +47,25 @@ const GameViewport: React.FC = () => {
 
   const [nearbyHotspot, setNearbyHotspot] = useState<HotspotDefinition | null>(null);
   const [nearbyPortal, setNearbyPortal] = useState<WalkPortal | null>(null);
+  const [echo,setEcho]=useState('');
+  useEffect(()=>{
+    setEcho('');
+    if(state.appScreen!=='playing'||state.activeOverlay||state.dialogue||state.debugPanelOpen||state.ceremony)return;
+    const voices:Record<string,string[]>={
+      zone_1_street:['瓷碗轻碰，隔街传来一声吆喝。','碗还冒着热气，柜台后却没人应声。'],
+      zone_5_lin_house:['院子里响起一阵轻快的脚步。','门闩响了一声。脚步停在门内。'],
+      zone_3_school:['风里飘来一阵断续的读书声。','铃响了，教室里没人起身。'],
+      zone_7_pier:['木桨拨开水面，有人在喊开船了。','雾里有人一遍遍地问，船还回不回来。']
+    };
+    const lines=voices[state.currentZone];if(!lines)return;
+    let fade:number;
+    const timer=window.setTimeout(()=>{
+      setEcho(lines[state.isSpiritVision?1:0]);
+      if(state.isSpiritVision)soundManager.playPaperRustle();else soundManager.playChime('paper');
+      fade=window.setTimeout(()=>setEcho(''),3400);
+    },state.isSpiritVision?950:5900);
+    return()=>{clearTimeout(timer);clearTimeout(fade)};
+  },[state.currentZone,state.appScreen,state.isSpiritVision,state.activeOverlay,state.dialogue,state.debugPanelOpen,state.ceremony]);
   const [catAlert, setCatAlert] = useState(false);
   const [lampBoostActive, setLampBoostActive] = useState(false);
   const [bossIntroOpen, setBossIntroOpen] = useState(false);
@@ -87,6 +109,7 @@ const GameViewport: React.FC = () => {
         currentAct: current.currentAct,
         inventoryIds: current.inventoryIds,
         schoolIronGateUnlocked: current.schoolIronGateUnlocked,
+        collectedWarmthIds:current.collectedWarmthIds, seenNpcStages:current.seenNpcStages, claimedChoiceKeys:current.claimedChoiceKeys,
         templeCenserLit: current.templeCenserLit,
         bloodSeals: current.bloodSeals,
       });
@@ -232,7 +255,14 @@ const GameViewport: React.FC = () => {
     engineRef.current?.syncMahaviraBoss(visual);
   }, []);
 
-  const isWorldPaused =
+  const lastPet=useRef(0);
+  const [cutOpen,setCutOpen]=useState(false);
+  const defeated=state.bossPhase>0 && state.hp<=0;
+  const [prefs,settings]=useState(()=>{
+    try { return {rain:true,fx:true,high:true,...JSON.parse(localStorage.getItem('lingfo.options')||'{}')} }
+    catch {return {rain:true,fx:true,high:true}}
+  });
+  const isWorldPaused = state.debugPanelOpen||defeated||cutOpen||
     state.appScreen !== 'playing' ||
     Boolean(state.activeOverlay || state.dialogue || state.ceremony || bossIntroOpen || state.bossPhase === 3);
 
@@ -256,6 +286,7 @@ const GameViewport: React.FC = () => {
         templeStage: initial.templeStage,
         inventoryIds: initial.inventoryIds,
         schoolIronGateUnlocked: initial.schoolIronGateUnlocked,
+        collectedWarmthIds:initial.collectedWarmthIds, seenNpcStages:initial.seenNpcStages, claimedChoiceKeys:initial.claimedChoiceKeys, catBell:initial.equipped.curio==="equip_cat_spirit_bell", lotus:initial.solvedPuzzles.includes("pier_boat"),
         templeCenserLit: initial.templeCenserLit,
         oilLampRangeBonus: initStats.oilLampRangeBonus,
         lampBoostActive: initial.lampBoostUntil > Date.now(),
@@ -299,6 +330,7 @@ const GameViewport: React.FC = () => {
       templeStage: state.templeStage,
       inventoryIds: state.inventoryIds,
       schoolIronGateUnlocked: state.schoolIronGateUnlocked,
+        collectedWarmthIds:state.collectedWarmthIds, seenNpcStages:state.seenNpcStages, claimedChoiceKeys:state.claimedChoiceKeys, catBell:state.equipped.curio==="equip_cat_spirit_bell", lotus:state.solvedPuzzles.includes("pier_boat"),
       templeCenserLit: state.templeCenserLit,
       oilLampRangeBonus: equippedStats.oilLampRangeBonus,
       lampBoostActive,
@@ -313,13 +345,22 @@ const GameViewport: React.FC = () => {
     state.bloodSeals,
     state.templeStage,
     state.inventoryIds,
-    state.schoolIronGateUnlocked,
+    state.schoolIronGateUnlocked, state.solvedPuzzles,state.collectedWarmthIds,state.seenNpcStages,state.claimedChoiceKeys,state.equipped,
     state.templeCenserLit,
     equippedStats.oilLampRangeBonus,
     lampBoostActive,
   ]);
 
-  // Live update open NPC dialogue stage if user toggles [Q] Spirit Vision mid-conversation!
+  useEffect(()=>{
+    soundManager.configure(prefs.fx,prefs.rain);
+    engineRef.current?.setQuality(prefs.high?'high':'low');
+    try{localStorage.setItem('lingfo.options',JSON.stringify(prefs))}catch{}
+  },[prefs]);
+  useEffect(()=>{
+    if(state.appScreen==='playing')soundManager.setRainAmbience(state.weather==='rain')
+    else {lastPet.current=0;setCutOpen(false);setBossIntroOpen(false)}
+  },[state.appScreen,state.weather]);
+  // Refresh the NPC stage on changes in progression.
   useEffect(() => {
     if (state.activeOverlay?.type !== 'npcDialogue') return;
     const npc = NPC_BY_ID[state.activeOverlay.npcId];
@@ -343,7 +384,7 @@ const GameViewport: React.FC = () => {
   // Global keyboard shortcuts (F9, Q, M, I, C, B, T, ESC, 1-4 consumables)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.repeat) return;
+      if(e.repeat){if(stateRef.current.debugPanelOpen)e.stopImmediatePropagation();return}
       const cur = stateRef.current;
 
       // Allow closing Encyclopedia from Title Screen with ESC / B
@@ -357,6 +398,15 @@ const GameViewport: React.FC = () => {
 
       if (cur.appScreen !== 'playing') return;
 
+      if(defeated)return;
+      if(cur.debugPanelOpen){
+        if(['Escape','F9'].includes(e.code)){e.preventDefault();dispatch({type:'TOGGLE_DEBUG_PANEL'})}
+        e.stopImmediatePropagation();return
+      }
+      if(bossIntroOpen||cutOpen){
+        if(e.code==='Escape'){e.preventDefault();setBossIntroOpen(false);setCutOpen(false)}
+        return
+      }
       // Hidden developer debug drawer hotkey [F9]
       if (e.code === 'F9') {
         e.preventDefault();
@@ -382,7 +432,7 @@ const GameViewport: React.FC = () => {
           showDialogue(null);
           return;
         }
-        if (cur.bossPhase !== 3) {
+        if (cur.bossPhase === 0) {
           soundManager.playPaperRustle();
           openOverlay({ type: 'systemMenu' });
         }
@@ -395,66 +445,33 @@ const GameViewport: React.FC = () => {
         return;
       }
 
-      // Allow [Q] live Spirit Vision toggling in world, Paper Bride close-ups, AND NPC dialogues!
-      if (e.code === 'KeyQ') {
-        if (
-          !cur.activeOverlay ||
-          cur.activeOverlay.type === 'paperBride' ||
-          cur.activeOverlay.type === 'npcDialogue'
-        ) {
-          e.preventDefault();
-          toggleSpiritVision();
-          return;
+      if(cur.dialogue||cur.bossPhase===3)return;
+      if(e.code==='KeyQ'){
+        if((!cur.activeOverlay&&(cur.currentZone!=='zone_2_mahavira_hall'||cur.bossPhase>0))||
+           (cur.activeOverlay?.type==='paperBride'&&canUsePuzzleVision(cur.activeOverlay.puzzleId))){
+          e.preventDefault();toggleSpiritVision()
         }
+        return
+      }
+      if(cur.activeOverlay){
+        const keys:Record<string,string>={KeyM:'map',KeyI:'inventory',KeyC:'equipment',KeyB:'codex'};
+        if(keys[e.code]===cur.activeOverlay.type){e.preventDefault();closeOverlay()}
+        return
+      }
+      if(e.code==='KeyF'&&cur.currentZone!=='zone_2_mahavira_hall'){
+        e.preventDefault();engineRef.current?.petCat();soundManager.playChime('paper');
+        const now=Date.now(), ready=now-lastPet.current>=25000;
+        if(ready){lastPet.current=now;dispatch({type:'ADJUST_SANITY',delta:10});dispatch({type:'ADJUST_YANG',delta:8})}
+        const lost=WARMTH_MEMORIES.find(m=>m.zoneId===cur.currentZone&&!cur.collectedWarmthIds.includes(m.id));
+        const tip=cur.equipped.curio==='equip_cat_spirit_bell'&&lost ? lost.locationLabel+' · '+lost.objectType :
+          ['','它望向主街，试试用灵视看看巷墙。','它嗅了嗅河风，望向纸扎铺。','它在学校铁门外停住了脚。','它望向古寺，先查香炉，再看井。','它望向大雄宝殿。'][cur.currentAct];
+        dispatch({type:'SET_TOAST',message:(ready?'心智 +10　阳火 +8　':'黑猫轻蹭你的手。')+tip});return
       }
 
-      const inFocusModal =
-        cur.activeOverlay?.type === 'paperBride' ||
-        cur.activeOverlay?.type === 'npcDialogue' ||
-        cur.activeOverlay?.type === 'systemMenu' ||
-        cur.bossPhase === 3;
-
-      if (!inFocusModal) {
-        if (e.code === 'KeyM' && cur.bossPhase === 0) {
-          e.preventDefault();
-          if (cur.activeOverlay?.type === 'map') closeOverlay();
-          else {
-            soundManager.playPaperRustle();
-            openOverlay({ type: 'map' });
-          }
-          return;
-        }
-        if (e.code === 'KeyI') {
-          e.preventDefault();
-          if (cur.activeOverlay?.type === 'inventory') closeOverlay();
-          else {
-            soundManager.playPaperRustle();
-            openOverlay({ type: 'inventory' });
-          }
-          return;
-        }
-        if (e.code === 'KeyC') {
-          e.preventDefault();
-          if (cur.activeOverlay?.type === 'equipment') closeOverlay();
-          else {
-            soundManager.playPaperRustle();
-            openOverlay({ type: 'equipment' });
-          }
-          return;
-        }
-        if (e.code === 'KeyB') {
-          e.preventDefault();
-          if (cur.activeOverlay?.type === 'codex') closeOverlay();
-          else {
-            soundManager.playPaperRustle();
-            openOverlay({ type: 'codex', initialTab: 'warmth' });
-          }
-          return;
-        }
-      }
-
-      if (cur.activeOverlay) return;
-
+      if(e.code==='KeyM'&&cur.bossPhase===0)openOverlay({type:'map'});
+      if(e.code==='KeyI')openOverlay({type:'inventory'});
+      if(e.code==='KeyC')openOverlay({type:'equipment'});
+      if(e.code==='KeyB')openOverlay({type:'codex',initialTab:'warmth'});
       if (e.code === 'KeyT') {
         e.preventDefault();
         toggleWeather();
@@ -480,9 +497,9 @@ const GameViewport: React.FC = () => {
       }
     };
 
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [closeOverlay, dispatch, openOverlay, showDialogue, toggleSpiritVision, toggleWeather]);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [closeOverlay, dispatch, openOverlay, showDialogue, toggleSpiritVision, toggleWeather,bossIntroOpen,cutOpen,defeated]);
 
   return (
     <main className="relative w-screen h-screen overflow-hidden bg-[#0e0b09]">
@@ -501,6 +518,10 @@ const GameViewport: React.FC = () => {
       {/* Active Gameplay HUD & 3D Boss Controller */}
       {state.appScreen === 'playing' && (
         <>
+          <div className="arrival"/>{echo&&<p className="echo">{echo}</p>}
+          <div className="fixed inset-0 pointer-events-none z-10" style={{background:prefs.high?'radial-gradient(ellipse at 50% 57%,transparent 34%,#04102233 68%,#030508a6 110%)':'none'}}>
+            {state.weather==='rain'&&prefs.high&&<Rain/>}
+          </div>
           <BronzeHud
             nearbyHotspot={nearbyHotspot}
             nearbyPortal={nearbyPortal}
@@ -508,12 +529,15 @@ const GameViewport: React.FC = () => {
             onInteract={() => engineRef.current?.triggerInteractionFromUI()}
           />
 
-          <MahaviraBossController
+          {defeated?<div className="cinema-dialog"><div className="bronze-panel"><h2 style={{fontSize:32,letterSpacing:8}}>命火暂熄</h2><p className="mt-4">退至大殿门前，保留随身物品与探查进度。</p>
+          <button autoFocus onClick={()=>{dispatch({type:'SET_BOSS_PHASE',phase:0});dispatch({type:'ADJUST_HP',delta:state.maxHp});dispatch({type:'ADJUST_YANG',delta:state.maxYang});dispatch({type:'ADJUST_SANITY',delta:state.maxSanity});toggleSpiritVision(false);teleportToZone('zone_2_temple')}}>重整旗鼓</button>
+          <button onClick={()=>dispatch({type:'RETURN_TO_TITLE'})}>返回标题</button></div></div>:
+          <MahaviraBossController key={state.currentZone} paperCutOpen={cutOpen} setPaperCutOpen={setCutOpen}
             getPlayerPosition={getPlayerPosition}
             syncBossToEngine={syncBossToEngine}
             introOpen={bossIntroOpen}
             onCloseIntro={() => setBossIntroOpen(false)}
-          />
+          />}
 
           <DialogueBox />
 
@@ -528,7 +552,7 @@ const GameViewport: React.FC = () => {
           {state.activeOverlay?.type === 'inventory' && <InventoryModal />}
           {state.activeOverlay?.type === 'equipment' && <EquipmentModal />}
           {state.activeOverlay?.type === 'prologue' && <PrologueModal />}
-          {state.activeOverlay?.type === 'systemMenu' && <SystemMenuModal />}
+          {state.activeOverlay?.type === 'systemMenu' && <SystemMenuModal prefs={prefs} settings={settings} />}
           {state.activeOverlay?.type === 'warmth' && (
             <WarmthMemoryModal memoryId={state.activeOverlay.memoryId} />
           )}
@@ -537,7 +561,7 @@ const GameViewport: React.FC = () => {
           )}
 
           <BloodSealCeremony />
-          <DebugOverlay />
+          <ToastManager/><DebugOverlay engine={engineRef.current}/>
         </>
       )}
 

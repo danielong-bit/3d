@@ -1,3 +1,4 @@
+import {joinery, tree, tiledRoof} from './craft';
 import * as THREE from 'three';
 import { LanternRig } from './types';
 import { createSignboardTexture, createTalismanDecalTexture } from '../engine/proceduralTextures';
@@ -55,7 +56,24 @@ export function createLantern(
     emissiveIntensity: style === 'paleWhite' ? 1.05 : 1.35,
     roughness: 0.65,
   });
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.18, 0.44, 10), glowMat);
+  const body = new THREE.Mesh(new THREE.LatheGeometry(
+    [[.12,-.23],[.174,-.195],[.211,-.12],[.221,0],[.211,.12],[.174,.195],[.12,.23]]
+      .map(([r,y])=>new THREE.Vector2(r,y)),16), glowMat);
+  const paper=document.createElement('canvas');paper.width=128;paper.height=128;
+  const c=paper.getContext('2d')!;
+  const grad=c.createLinearGradient(0,0,0,128);
+  for(const [y,col] of [[0,'#532220'],[.25,'#c78466'],[.5,'#fff6de'],[.77,'#e6925b'],[1,'#502420']] as const)grad.addColorStop(y,style==='paleWhite'?['#5b5951','#e5e4db','#fff','#d5d3c4','#4d4d48'][Math.round(y*4)]:col);
+  c.fillStyle=grad;c.fillRect(0,0,128,128);
+  c.fillStyle='#1c111077';for(let i=0;i<128;i+=12)c.fillRect(0,i,128,2.6);
+  c.fillStyle='#1c111023';for(let i=0;i<128;i+=8)c.fillRect(i,0,1.4,128);
+  const shade=new THREE.CanvasTexture(paper);shade.colorSpace=THREE.SRGBColorSpace;
+  glowMat.emissiveMap=glowMat.map=shade;
+  const halo=document.createElement('canvas');halo.width=halo.height=96;
+  const cloud=halo.getContext('2d')!,g=cloud.createRadialGradient(48,48,3,48,48,48);
+  g.addColorStop(0,'#ffffffbc');g.addColorStop(.28,'#ffffff44');g.addColorStop(1,'#ffffff00');
+  cloud.fillStyle=g;cloud.fillRect(0,0,96,96);
+  const bloom=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(halo),color:style==='paleWhite'?0xc3deff:0xff8736,blending:THREE.AdditiveBlending,transparent:true,opacity:.55,depthWrite:false}));
+  bloom.scale.setScalar(1.95);bloom.position.set(0,-.68,.22);pivot.add(bloom);
   body.position.y = -0.68;
   pivot.add(body);
 
@@ -194,6 +212,14 @@ export function createJiangnanShopBuilding(
 
   // 5. Second-floor & flank carved lattice windows
   const winMat = opts.warmWindows !== false ? mats.warmWindow : mats.dimWindow;
+  if (opts.signTitle !== '百草堂') {
+    const bay = Math.max(w * .5 - 2.13, .57);
+    for (const side of [-1, 1]) {
+      const pane = new THREE.Mesh(new THREE.PlaneGeometry(bay, 1.65), winMat);
+      pane.position.set(side * (1.19 + bay / 2), 1.86, d / 2 + .117);
+      g.add(pane);
+    }
+  }
   const winCount = w >= 5.2 ? 3 : 2;
   for (let i = 0; i < winCount; i++) {
     const wx = -w * 0.28 + (i * (w * 0.56)) / Math.max(1, winCount - 1);
@@ -207,50 +233,14 @@ export function createJiangnanShopBuilding(
   }
 
   // 6. Mid-tier projecting eave canopy (挑出腰檐)
-  const midEave = new THREE.Mesh(new THREE.BoxGeometry(w + 0.9, 0.16, 1.15), mats.roofTile);
-  midEave.position.set(0, 3.22, d / 2 + 0.48);
-  midEave.rotation.x = 0.24;
-  midEave.castShadow = true;
-  midEave.receiveShadow = true;
-  g.add(midEave);
-
-  // Horizontal wood beam under mid-eave
-  const eaveBeam = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, 0.18, 0.22), mats.darkWood);
-  eaveBeam.position.set(0, 3.04, d / 2 + 0.34);
-  g.add(eaveBeam);
-
-  // 7. Upper double-sloped tile roof + upturned flying eaves (飞檐翘角)
-  const roofY = h + 0.45;
-  const roofSlopeLen = d * 0.65 + 1.1;
-  const frontRoof = new THREE.Mesh(
-    new THREE.BoxGeometry(w + 1.4, 0.18, roofSlopeLen),
-    mats.roofTile
-  );
-  frontRoof.position.set(0, roofY + 0.52, d * 0.25 + 0.22);
-  frontRoof.rotation.x = 0.34;
-  frontRoof.castShadow = true;
-  g.add(frontRoof);
-
-  const backRoof = new THREE.Mesh(
-    new THREE.BoxGeometry(w + 1.4, 0.18, roofSlopeLen),
-    mats.roofTile
-  );
-  backRoof.position.set(0, roofY + 0.52, -(d * 0.25 + 0.22));
-  backRoof.rotation.x = -0.34;
-  g.add(backRoof);
-
-  // Roof ridge beam & upturned corner horns (正脊与翘角)
-  const ridge = new THREE.Mesh(new THREE.BoxGeometry(w + 1.6, 0.26, 0.28), mats.stonePlinth);
-  ridge.position.set(0, roofY + 1.15, 0);
-  g.add(ridge);
-
-  [-1, 1].forEach((sx) => {
-    const horn = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.14, 0.36), mats.roofTile);
-    horn.position.set(sx * (w / 2 + 0.78), roofY + 0.32, d / 2 + 0.88);
-    horn.rotation.z = sx * 0.42;
-    horn.rotation.x = -0.18;
-    g.add(horn);
-  });
+  const midEave = tiledRoof(w+.62,1.19,.36,true);
+  midEave.position.set(0,3.17,d/2+.48);
+  // 7. Barrel tiles and sweeping ridge (筒瓦正脊)
+  const upperRoof = tiledRoof(w+.93,d+1.68,1.16);
+  upperRoof.position.y=h+.43;
+  const carvings=joinery(w,h,opts.signTitle,opts.recessedDoor!==false);
+  carvings.position.z=d/2;
+  g.add(midEave,upperRoof,carvings);
 
   // 8. Shop Signboard Plaque (匾额)
   if (opts.signTitle) {
@@ -262,11 +252,12 @@ export function createJiangnanShopBuilding(
     );
     const signMat = new THREE.MeshStandardMaterial({
       map: signTex,
+      emissiveMap: signTex, emissive: 0xe6bb83, emissiveIntensity: .27,
       roughness: 0.65,
       metalness: 0.15,
     });
     const plaque = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.85, 0.12), signMat);
-    plaque.position.set(0, 3.65, d / 2 + 0.55);
+    plaque.position.set(0, 3.75, d / 2 + 0.89);
     plaque.rotation.x = 0.12;
     plaque.castShadow = true;
     g.add(plaque);
@@ -299,6 +290,7 @@ export function createForegroundPillar(
 ): THREE.Group {
   const g = new THREE.Group();
 
+  g.userData.occluder = true;
   // Carved stone plinth
   const base = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.44, 0.56), mats.stonePlinth);
   base.position.y = 0.22;
@@ -315,6 +307,11 @@ export function createForegroundPillar(
   const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.28, 0.48), mats.darkWood);
   bracket.position.y = height + 0.18;
   g.add(bracket);
+  // Only the near pillar should fade. Keep the rest of the street fully opaque.
+  for (const part of [base,col,bracket]) {
+    part.material = part.material.clone();
+    part.material.transparent = true;
+  }
 
   return g;
 }
@@ -440,51 +437,7 @@ export function createMeritStele(mats: SharedArchMaterials): THREE.Group {
  */
 export function createStylizedTree(
   style: 'cypress' | 'willow',
-  mats: SharedArchMaterials
+  _mats: SharedArchMaterials
 ): THREE.Group {
-  const g = new THREE.Group();
-  const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.14, 0.24, 2.8, 7),
-    mats.darkWood
-  );
-  trunk.position.y = 1.4;
-  trunk.castShadow = true;
-  g.add(trunk);
-
-  const leafMat = new THREE.MeshStandardMaterial({
-    color: style === 'cypress' ? 0x1e3024 : 0x2a3b2e,
-    roughness: 0.92,
-  });
-
-  if (style === 'cypress') {
-    [
-      { y: 2.8, r: 1.05, h: 1.7 },
-      { y: 4.1, r: 0.82, h: 1.5 },
-      { y: 5.2, r: 0.52, h: 1.3 },
-    ].forEach((tier) => {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(tier.r, tier.h, 7), leafMat);
-      cone.position.y = tier.y;
-      cone.castShadow = true;
-      g.add(cone);
-    });
-  } else {
-    const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.45, 1), leafMat);
-    crown.position.set(0.3, 3.1, 0);
-    crown.scale.set(1.25, 0.85, 1.05);
-    crown.castShadow = true;
-    g.add(crown);
-
-    // Drooping willow strands
-    for (let i = 0; i < 6; i++) {
-      const angle = (i / 6) * Math.PI * 2;
-      const strand = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.015, 1.9, 5), leafMat);
-      strand.position.set(
-        0.3 + Math.cos(angle) * 0.95,
-        2.0,
-        Math.sin(angle) * 0.75
-      );
-      g.add(strand);
-    }
-  }
-  return g;
+  return tree(style);
 }

@@ -1,3 +1,4 @@
+import {gateCarvings,tiledRoof} from './craft';
 import * as THREE from 'three';
 import { ZoneBuildContext, ZoneSceneResult, LanternRig } from './types';
 import {
@@ -46,7 +47,7 @@ export function buildArchwayZone(ctx: ZoneBuildContext): ZoneSceneResult {
     greyBrick: new THREE.MeshStandardMaterial({ map: greyBrickTex.map, roughness: 0.88 }),
     plasterWall: new THREE.MeshStandardMaterial({ color: 0xc2b9a8, roughness: 0.9 }),
     templeRedWall: new THREE.MeshStandardMaterial({ color: 0x6b241d, roughness: 0.85 }),
-    stonePlinth: new THREE.MeshStandardMaterial({ color: 0x52575e, roughness: 0.85 }),
+    stonePlinth: new THREE.MeshStandardMaterial({ color: 0x29282b, roughness: 0.85 }),
     darkWood: new THREE.MeshStandardMaterial({ map: darkWoodTex, roughness: 0.72 }),
     lacquerRedWood: new THREE.MeshStandardMaterial({ map: redWoodTex, roughness: 0.55 }),
     roofTile: new THREE.MeshStandardMaterial({ map: roofTex.map, roughness: 0.6, metalness: 0.14 }),
@@ -72,12 +73,28 @@ export function buildArchwayZone(ctx: ZoneBuildContext): ZoneSceneResult {
   road.receiveShadow = true;
   group.add(road);
 
-  const hillMat = new THREE.MeshStandardMaterial({ color: 0x262f26, roughness: 0.95 });
-  [-12, 12].forEach((hz) => {
-    const slope = new THREE.Mesh(new THREE.BoxGeometry(64, 2.2, 12), hillMat);
-    slope.position.set(0, 0.2, hz - 3.5);
-    group.add(slope);
-  });
+  // Frame the gateway at different depths, keeping the playable path clear.
+  for(const [x,z,scale] of [[-6.6,-4.8,1.22],[7.35,-4.77,1.35],[-9.54,-6.37,.98],[9.8,-5.69,1.04]]){
+    const grove=createStylizedTree(Math.abs(x)<8?'willow':'cypress',mats);
+    grove.position.set(x,0,z);
+    grove.rotation.y=x*.56;
+    grove.scale.setScalar(scale);
+    group.add(grove);
+  }
+
+  // A low, receding tiled boundary links the entrance to the trees.
+  for (const side of [-1,1]) {
+    const wall = new THREE.Group();
+    const stone = new THREE.Mesh(new THREE.BoxGeometry(9.25, 1.32, .46), mats.greyBrick);
+    stone.position.y = .65;
+    stone.receiveShadow = true;
+    const coping = tiledRoof(9.46, .93, .28);
+    coping.position.y = 1.37;
+    wall.add(stone, coping);
+    wall.position.set(side * 8.21, 0, -4.92);
+    wall.rotation.y = side * .448;
+    group.add(wall);
+  }
 
   // ====== Grand 3-Bay Stone & Timber Memorial Archway (入镇牌坊) ======
   const archway = new THREE.Group();
@@ -106,7 +123,7 @@ export function buildArchwayZone(ctx: ZoneBuildContext): ZoneSceneResult {
   centerBeam.position.set(0, 5.2, 0);
   archway.add(centerBeam);
 
-  const centerRoof = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.3, 2.2), mats.roofTile);
+  const centerRoof = tiledRoof(5.2,2.2,.87);
   centerRoof.position.set(0, 6.75, 0);
   centerRoof.castShadow = true;
   archway.add(centerRoof);
@@ -116,7 +133,7 @@ export function buildArchwayZone(ctx: ZoneBuildContext): ZoneSceneResult {
     sideBeam.position.set(sx, 4.15, 0);
     archway.add(sideBeam);
 
-    const sideRoof = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.24, 1.75), mats.roofTile);
+    const sideRoof = tiledRoof(2.98,1.75,.66);
     sideRoof.position.set(sx, 5.3, 0);
     sideRoof.castShadow = true;
     archway.add(sideRoof);
@@ -131,7 +148,7 @@ export function buildArchwayZone(ctx: ZoneBuildContext): ZoneSceneResult {
   );
   const plaque = new THREE.Mesh(
     new THREE.BoxGeometry(2.9, 1.05, 0.16),
-    new THREE.MeshStandardMaterial({ map: plaqueTex, roughness: 0.55 })
+    new THREE.MeshStandardMaterial({ map: plaqueTex, emissiveMap: plaqueTex, emissive: 0xffc693, emissiveIntensity: .34, roughness: 0.55 })
   );
   plaque.position.set(0, 5.85, 0.28);
   archway.add(plaque);
@@ -144,6 +161,8 @@ export function buildArchwayZone(ctx: ZoneBuildContext): ZoneSceneResult {
     lanterns.push(rig);
   });
 
+  archway.add(gateCarvings());
+  archway.scale.y=.74;
   group.add(archway);
   ctx.assetLoader.trySwapSlotWithGlb('archway_main', group, archway);
 
@@ -201,33 +220,31 @@ export function buildArchwayZone(ctx: ZoneBuildContext): ZoneSceneResult {
   spiritOnlyObjects.push(talMesh);
 
   // ====== Western Dense Fog Wall Blocking Return ======
+  // Fade all four edges so the barrier reads as mist instead of an opaque screen.
+  const curtain = new THREE.PlaneGeometry(14, 8.5, 16, 18);
+  const uv = curtain.getAttribute('uv');
+  const colors = [];
+  for (let i = 0; i < uv.count; i++) {
+    const u = uv.getX(i), v = uv.getY(i);
+    colors.push(1, 1, 1, Math.sin(u * Math.PI) * Math.sin(v * Math.PI) * (.85 + .15 * Math.sin(u * 25 + 11 * v)));
+  }
+  curtain.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
   const fogWallMat = new THREE.MeshBasicMaterial({
     color: 0xaab4bc,
     transparent: true,
     opacity: 0.48,
+    vertexColors: true,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
   const fogCurtains: THREE.Mesh[] = [];
   for (let i = 0; i < 3; i++) {
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(14, 7.5), fogWallMat);
+    const plane = new THREE.Mesh(curtain, fogWallMat);
     plane.rotation.y = Math.PI / 2;
     plane.position.set(-11.6 - i * 0.9, 3.2, 0.5);
     group.add(plane);
     fogCurtains.push(plane);
   }
-
-  // Cypress trees framing the mountain pass
-  [
-    [-8.6, 0, -4.4],
-    [-6.2, 0, -5.8],
-    [7.8, 0, -4.6],
-    [10.2, 0, -6.0],
-  ].forEach(([tx, ty, tz]) => {
-    const t = createStylizedTree('cypress', mats);
-    t.position.set(tx, ty, tz);
-    group.add(t);
-  });
 
   // Foreground timber & stone boundary columns for 2.5D parallax
   [-7.2, 6.8].forEach((fx) => {

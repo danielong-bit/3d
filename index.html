@@ -23,6 +23,14 @@
     />
   </head>
   <body class="bg-[#0e0b09] text-[#ede3d2] antialiased selection:bg-[#9c3228]/40 selection:text-[#f7eedc] overflow-hidden">
+    <style>
+      body{background:#090909;margin:0}#boot{position:fixed;inset:0;background:#090909;z-index:9999;display:grid;place-content:center;justify-items:center;transition:opacity .6s;pointer-events:none}
+      #boot i{display:block;width:46px;height:66px;background:repeating-linear-gradient(0deg,transparent 0 6px,#5d0d0566 6px 7px),radial-gradient(ellipse,#ffdf8e,#ed5223 40%,#8a1410 75%);border-radius:40%;border-block:5px solid #966134;box-shadow:0 0 64px #e1352190;transform-origin:50% -50px;animation:sway 2.4s ease-in-out infinite alternate}
+      #boot i:before,#boot i:after{content:'';display:block;margin:auto;width:2px;height:45px;background:#67401e;transform:translateY(-50px)}#boot i:after{transform:translateY(15px);height:25px;width:4px;background:#9e221b}
+      #boot b{width:140px;height:1px;background:#3a2b21;margin-top:70px}#boot b:after{content:'';display:block;height:1px;background:#e9b477;transform:scaleX(var(--load,0));transform-origin:left;transition:transform .25s}
+      @keyframes sway{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}
+    </style>
+    <div id="boot" role="progressbar" aria-label="正在点灯"><i></i><b></b></div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

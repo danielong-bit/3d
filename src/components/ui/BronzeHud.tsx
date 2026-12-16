@@ -1,3 +1,5 @@
+import {picture} from '../../data/artBook';
+import {ItemIcon} from '../ui/ItemIcon';
 import React, { useState } from 'react';
 import { SlidersHorizontal, Volume2, VolumeX } from 'lucide-react';
 import { useGameStore } from '../../store/gameStore';
@@ -6,7 +8,7 @@ import { HotspotDefinition, evaluateHotspotGate } from '../../data/questsAndGate
 import { CONSUMABLE_CATALOG, EQUIPMENT_CATALOG } from '../../data/itemsAndEquipment';
 import { audioSynth } from '../../engine/audioSynth';
 
-const PORTRAIT_SRC = '/src/assets/images/lin_xiaozhan_portrait_1797408159588.jpg';
+import PORTRAIT_SRC from '../../assets/lin.png';
 
 interface BronzeHudProps {
   nearbyHotspot: HotspotDefinition | null;
@@ -30,7 +32,7 @@ export const BronzeHud: React.FC<BronzeHudProps> = ({
 
   const hotspotGateStatus = nearbyHotspot
     ? evaluateHotspotGate(nearbyHotspot, {
-        currentAct: state.currentAct,
+        currentAct: state.currentAct, seenNpcStages:state.seenNpcStages,claimedChoiceKeys:state.claimedChoiceKeys,collectedWarmthIds:state.collectedWarmthIds,
         inventoryIds: state.inventoryIds,
         schoolIronGateUnlocked: state.schoolIronGateUnlocked,
         templeCenserLit: state.templeCenserLit,
@@ -83,11 +85,11 @@ export const BronzeHud: React.FC<BronzeHudProps> = ({
         >
           {!portraitFailed ? (
             <img
-              src={PORTRAIT_SRC}
+              src={picture('ui/avatar',PORTRAIT_SRC)}
               alt="林小盏"
               referrerPolicy="no-referrer"
               onError={() => setPortraitFailed(true)}
-              className="w-full h-full object-cover"
+              className="w-full h-full object-cover object-top"
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center bg-[#1c1511] text-[#d6b174] text-xl font-bold">
@@ -220,27 +222,13 @@ export const BronzeHud: React.FC<BronzeHudProps> = ({
         </button>
       </div>
 
-      {/* ============ QUIET TOAST BANNER ============ */}
-      {state.toast && (
-        <div className="fixed top-[66px] left-1/2 -translate-x-1/2 z-30 pointer-events-none">
-          <div
-            className={`px-5 py-2 text-[13px] tracking-wider text-[#f3e6cf] whitespace-nowrap ${
-              state.isSpiritVision ? 'bronze-panel-crimson' : 'bronze-panel'
-            }`}
-            style={{ borderRadius: '4px' }}
-          >
-            {state.toast}
-          </div>
-        </div>
-      )}
-
       {/* ============ CONTEXTUAL PROXIMITY INTERACT PROMPT ============ */}
       {nearbyHotspot &&
         !state.activeOverlay &&
         !state.dialogue &&
         !state.ceremony &&
         !(nearbyHotspot.kind === 'boss_altar' && state.bossPhase > 0) && (
-        <div className="fixed bottom-[98px] left-1/2 -translate-x-1/2 z-20 pointer-events-auto">
+        <div className="fixed top-[68px] max-[980px]:top-[138px] left-1/2 -translate-x-1/2 z-20 pointer-events-auto">
           <button
             type="button"
             onClick={onInteract}
@@ -288,7 +276,7 @@ export const BronzeHud: React.FC<BronzeHudProps> = ({
 
       {/* ============ WALKABLE EDGE PORTAL SIGNPOST PROMPT ============ */}
       {!nearbyHotspot && nearbyPortal && !state.activeOverlay && !state.dialogue && !state.ceremony && (
-        <div className="fixed bottom-[98px] left-1/2 -translate-x-1/2 z-20 pointer-events-auto">
+        <div className="fixed top-[68px] max-[980px]:top-[138px] left-1/2 -translate-x-1/2 z-20 pointer-events-auto">
           <button
             type="button"
             onClick={onInteract}
@@ -329,7 +317,7 @@ export const BronzeHud: React.FC<BronzeHudProps> = ({
               C
             </span>
             <span className="text-[18px] font-bold leading-none text-[#f2d085]">
-              {equippedHand ? equippedHand.iconGlyph : '手'}
+              {equippedHand ? <ItemIcon id={equippedHand.id} size={26}/> : '手'}
             </span>
             <span className="text-[10px] text-[#e0cca8] mt-1 leading-none truncate w-full px-1 text-center">
               {equippedHand ? equippedHand.name.slice(0, 3) : '装备'}
@@ -367,7 +355,7 @@ export const BronzeHud: React.FC<BronzeHudProps> = ({
                 {item ? (
                   <>
                     <span className="text-[17px] font-bold leading-none text-[#e8c688]">
-                      {item.iconGlyph}
+                      <ItemIcon id={item.id} size={26}/>
                     </span>
                     <span className="text-[10px] text-[#cfc0a6] mt-1 leading-none whitespace-nowrap">
                       {item.shortLabel}
@@ -408,7 +396,7 @@ export const BronzeHud: React.FC<BronzeHudProps> = ({
         >
           <button
             type="button"
-            onClick={() => toggleSpiritVision()}
+            disabled={state.currentZone==='zone_2_mahavira_hall'&&!state.bossPhase} onClick={() => toggleSpiritVision()}
             className={`hover:text-[#fff1d4] transition-colors cursor-pointer ${
               state.isSpiritVision ? 'text-[#e87c72]' : ''
             }`}

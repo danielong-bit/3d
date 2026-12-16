@@ -700,7 +700,7 @@ export function buildMahaviraHallZone(ctx: ZoneBuildContext): MahaviraZoneResult
       });
     },
     dispose: () => {
-      disposables.forEach((d) => d.dispose());
+      disposables.forEach(d=>{if(!(d instanceof THREE.Texture && d.userData.shared))d.dispose()});
     },
   };
 }

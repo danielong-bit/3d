@@ -1,3 +1,4 @@
+import {ItemIcon} from '../ui/ItemIcon';
 import React, { useMemo, useState } from 'react';
 import { X, Backpack } from 'lucide-react';
 import { useGameStore } from '../../store/gameStore';
@@ -78,9 +79,9 @@ export const EquipmentModal: React.FC = () => {
         </div>
 
         {/* 3-Column Body: Left Stats | Center Full-Body Leader-Line Paperdoll | Right Swap Panel */}
-        <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+        <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-y-auto">
           {/* LEFT: Live Character Attributes & Active Passives */}
-          <aside className="w-full lg:w-[250px] shrink-0 border-b lg:border-b-0 lg:border-r border-[#a88452]/30 bg-[#140e0b] p-5 flex flex-col justify-between gap-4 overflow-y-auto antique-scroll">
+          <aside className="w-full lg:w-[250px] shrink-0 border-b lg:border-b-0 lg:border-r border-[#a88452]/30 bg-[#140e0b]/50 p-5 flex flex-col justify-between gap-4 overflow-y-auto antique-scroll">
             <div className="space-y-4">
               <div>
                 <div className="text-[11px] text-[#a89270] tracking-widest">
@@ -129,7 +130,7 @@ export const EquipmentModal: React.FC = () => {
           </aside>
 
           {/* CENTER: Full-Body Portrait with 7 Dark-Gold Leader Lines */}
-          <div className="relative flex-1 bg-[#110c09] flex items-center justify-center p-4 min-h-[380px] overflow-hidden">
+          <div className="relative flex-1 bg-[#110c09]/40 flex items-center justify-center p-4 min-h-[380px] overflow-hidden">
             <div className="relative w-full max-w-[500px] h-full max-h-[580px] flex items-center justify-center">
               {/* Centered Full-Body Vertical Portrait */}
               <div
@@ -222,7 +223,7 @@ export const EquipmentModal: React.FC = () => {
                     </div>
                     <div className="flex items-center gap-1.5 mt-1">
                       <span className="w-6 h-6 shrink-0 bg-[#110c09] border border-[#9e7d4e]/55 flex items-center justify-center text-[12px] font-bold text-[#ebd09c]">
-                        {eq ? eq.iconGlyph : '空'}
+                        {eq ? <ItemIcon id={eq.id} size={22}/> : '空'}
                       </span>
                       <span className="text-[12px] font-semibold text-[#f3e3c6] truncate">
                         {eq ? eq.name : '未穿戴'}
@@ -235,7 +236,7 @@ export const EquipmentModal: React.FC = () => {
           </div>
 
           {/* RIGHT: Slide-Out Slot Replacement Panel with Stat Comparison */}
-          <aside className="w-full lg:w-[340px] shrink-0 border-t lg:border-t-0 lg:border-l border-[#a88452]/30 bg-[#16100c] p-5 flex flex-col gap-4 overflow-y-auto antique-scroll">
+          <aside className="w-full lg:w-[340px] shrink-0 border-t lg:border-t-0 lg:border-l border-[#a88452]/30 bg-[#16100c]/50 p-5 flex flex-col gap-4 overflow-y-auto antique-scroll">
             <div>
               <div className="text-[11px] text-[#bfa57d] tracking-widest">
                 当前选中部位 · {EQUIP_SLOT_META[selectedSlot].label}
@@ -302,7 +303,7 @@ export const EquipmentModal: React.FC = () => {
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span className="w-8 h-8 shrink-0 bg-[#1a130e] border border-[#9e7d4e]/55 flex items-center justify-center text-[15px] font-bold text-[#ebd09c]">
-                          {item.iconGlyph}
+                          <ItemIcon id={item.id} size={28}/>
                         </span>
                         <div className="min-w-0">
                           <div className="text-[13px] font-semibold text-[#f3e3c6] truncate">

@@ -1,3 +1,9 @@
+import {picture} from '../../data/artBook';
+import {ItemIcon} from '../ui/ItemIcon';
+import {ApothecaryPuzzle} from './ApothecaryPuzzle';
+import {PierBoatPuzzle} from './PierBoatPuzzle';
+import {SchoolClassroomPuzzle} from './SchoolClassroomPuzzle';
+import {canUsePuzzleVision} from '../../data/questsAndGates';
 import React, { useEffect, useState } from 'react';
 import { X, Eye } from 'lucide-react';
 import { useGameStore } from '../../store/gameStore';
@@ -12,7 +18,7 @@ interface PaperBrideModalProps {
   puzzleId: PaperBridePuzzleId;
 }
 
-const PUZZLE_META: Record<PaperBridePuzzleId, { title: string; actTag: string }> = {
+export const PUZZLE_META: Record<PaperBridePuzzleId, { title: string; actTag: string }> = {
   alley_normal_wall: {
     title: '小巷法线暗墙 · 油灯斜照显影',
     actTag: '第 1 幕 · 暗巷勘察',
@@ -37,6 +43,9 @@ const PUZZLE_META: Record<PaperBridePuzzleId, { title: string; actTag: string }>
     title: '密宗古刹内院 · 青铜大香炉（无户外蒲团）',
     actTag: '第 4 幕 B · 残香引篆',
   },
+  apothecary:{title:'百草堂 · 药柜',actTag:'法器支线'},
+  pier_boat:{title:'渡口 · 乌篷船',actTag:'法器支线'},
+  school_classroom:{title:'古镇学校 · 旧教室',actTag:'法器支线'},
   temple_well: {
     title: '密宗古刹后院 · 渗雾古井血封',
     actTag: '第 4 幕 B · 黄符铜铃破封',
@@ -47,19 +56,6 @@ export const PaperBrideModal: React.FC<PaperBrideModalProps> = ({ puzzleId }) =>
   const { state, toggleSpiritVision, closeOverlay } = useGameStore();
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [narrative, setNarrative] = useState<string>('细查画面各处细节；必要时按 [Q] 开启黑猫灵视。');
-
-  // Allow pressing [Q] directly inside Paper Bride close-ups to toggle Spirit Vision
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.repeat) return;
-      if (e.code === 'KeyQ') {
-        e.preventDefault();
-        toggleSpiritVision();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [toggleSpiritVision]);
 
   const meta = PUZZLE_META[puzzleId];
   const ownedItems = state.inventoryIds.map((id) => ITEM_CATALOG[id]).filter(Boolean);
@@ -93,7 +89,7 @@ export const PaperBrideModal: React.FC<PaperBrideModalProps> = ({ puzzleId }) =>
           <div className="flex items-center gap-2.5 shrink-0">
             <button
               type="button"
-              onClick={() => toggleSpiritVision()}
+              disabled={!canUsePuzzleVision(puzzleId)} onClick={() => toggleSpiritVision()}
               className={`px-3 py-1.5 flex items-center gap-1.5 text-[12px] tracking-wider border transition-colors whitespace-nowrap cursor-pointer ${
                 state.isSpiritVision
                   ? 'bg-[#6b1a1c] text-[#ffe1dc] border-[#e06a60]'
@@ -119,7 +115,7 @@ export const PaperBrideModal: React.FC<PaperBrideModalProps> = ({ puzzleId }) =>
 
         {/* Central Interactive Paper Bride Close-Up Stage */}
         <div className="relative flex-1 min-h-[380px] max-h-[64vh] bg-[#0e0a09] overflow-hidden flex items-center justify-center">
-          {/* Subtle Spirit Vision crimson edge overlay */}
+          {(picture('paper_bride/'+puzzleId)||!('lingfoArt' in globalThis))&&<img key={puzzleId} className="room-skin" src={picture('paper_bride/'+puzzleId,'./assets/paper_bride/'+puzzleId+'.png')} alt="" onError={e=>e.currentTarget.hidden=true}/>}
           {state.isSpiritVision && (
             <div
               className="absolute inset-0 pointer-events-none z-20"
@@ -129,6 +125,9 @@ export const PaperBrideModal: React.FC<PaperBrideModalProps> = ({ puzzleId }) =>
             />
           )}
 
+          {puzzleId==='apothecary'&&<ApothecaryPuzzle onNarrative={setNarrative}/>}
+          {puzzleId==='pier_boat'&&<PierBoatPuzzle onNarrative={setNarrative}/>}
+          {puzzleId==='school_classroom'&&<SchoolClassroomPuzzle onNarrative={setNarrative}/>}
           {puzzleId === 'alley_normal_wall' && (
             <AlleyNormalWallPuzzle
               isSpiritVision={state.isSpiritVision}
@@ -212,7 +211,7 @@ export const PaperBrideModal: React.FC<PaperBrideModalProps> = ({ puzzleId }) =>
                       item.category === 'clue' ? 'text-[#e59882]' : 'text-[#e5c17d]'
                     }`}
                   >
-                    {item.iconGlyph}
+                    <ItemIcon id={item.id} size={22}/>
                   </span>
                   <span>{item.shortLabel}</span>
                 </button>

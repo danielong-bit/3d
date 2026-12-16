@@ -17,7 +17,33 @@ export type PaperBridePuzzleId =
   | 'mystery_house_monk'
   | 'graveyard_lanterns'
   | 'temple_censer'
-  | 'temple_well';
+  | 'temple_well'
+  | 'apothecary'
+  | 'school_classroom'
+  | 'pier_boat';
+
+export function canUsePuzzleVision(id: PaperBridePuzzleId) {
+  return id !== 'apothecary' && id !== 'temple_well';
+}
+
+// Restore permanent quest objects only. Their hotbar counterparts are separate consumables.
+export function repairQuestItems(inventoryIds: string[], solvedPuzzles: string[]): string[] {
+  const items = new Set(['item_oil_lamp', ...inventoryIds]);
+  const solved = new Set(solvedPuzzles);
+  if (solved.has('temple_well')) items.add('item_zhenxin_key');
+  if (solved.has('graveyard_lanterns') || items.has('item_zhenxin_key')) items.add('item_soul_bell');
+  if (solved.has('mystery_house_monk') || items.has('item_zhijing_notes') || items.has('item_soul_bell')) {
+    for (const item of ['item_annotated_sutra', 'item_zhijing_notes', 'item_temple_seal_map', 'item_incense_stub', 'item_rusty_iron_key']) items.add(item);
+  }
+  if (solved.has('paper_shop_dual') || items.has('item_rusty_iron_key')) {
+    items.add('item_rusty_iron_key');
+    items.add('item_cinnabar_talisman');
+    items.add('item_wish_ledger_page');
+  }
+  if (solved.has('lin_house_altar')) items.add('item_cracked_tablet');
+  if (solved.has('alley_normal_wall')) items.add('item_wish_ledger_page');
+  return [...items];
+}
 
 export interface InventoryItem {
   id: string;
@@ -226,6 +252,19 @@ export const SCENE_HOTSPOTS: HotspotDefinition[] = [
     warmthMemoryId: 'warmth_03_herb_prescriptions',
   },
   {
+    id: 'street_apothecary_door',
+    zoneId: 'zone_1_street',
+    label: '百草堂 · 内堂药柜',
+    sublabel: '法器支线 · 孙大夫的旧方',
+    kind: 'puzzle_gate',
+    x: -8.45, y: 1.55, z: -1.65, interactRadius: 2.4,
+    paperBridePuzzleId: 'apothecary',
+    lockedDialogue: {
+      speaker: '林小盏', text: '木柜上每只铜环都磨亮了，不知哪几味药能配成一方。',
+      catWarning: '黑猫扒了扒门边的旧方笺，又望向孙大夫。',
+    },
+  },
+  {
     id: 'street_npc_sun_doctor',
     zoneId: 'zone_1_street',
     label: '孙大夫（百草堂）',
@@ -298,19 +337,19 @@ export const SCENE_HOTSPOTS: HotspotDefinition[] = [
     id: 'street_back_alley_door',
     zoneId: 'zone_1_street',
     label: '东街暗巷偏门',
-    sublabel: '民俗门扉 · 需先破暗墙',
+    sublabel: '民俗门扉 · 名册与牌位',
     kind: 'puzzle_gate',
     x: 10.6,
     y: 1.8,
     z: -2.6,
     interactRadius: 2.5,
     requiredAct: 2,
-    requiredItems: ['item_wish_ledger_page'],
+    requiredItems: ['item_wish_ledger_page', 'item_cracked_tablet'],
     paperBridePuzzleId: 'paper_shop_dual',
     lockedDialogue: {
       speaker: '林小盏',
       text: '厚重木门从内反闩，门缝贴满旧符。毫无凭据时贸然撞门无异打草惊蛇——先去小巷法线暗墙用油灯细查端倪吧。',
-      catWarning: '【黑猫预警】黑猫弓背炸毛，低嘶着拦在门阶前（需先完成第 1 幕小巷暗墙解谜）。',
+      catWarning: '【黑猫预警】黑猫弓背炸毛，低嘶着拦在门阶前（先查小巷暗墙，再去⑤林家老宅取裂纹牌位）。',
     },
   },
 
@@ -402,12 +441,12 @@ export const SCENE_HOTSPOTS: HotspotDefinition[] = [
     z: -2.4,
     interactRadius: 2.6,
     requiredAct: 2,
-    requiredItems: ['item_wish_ledger_page'],
+    requiredItems: ['item_wish_ledger_page', 'item_cracked_tablet'],
     paperBridePuzzleId: 'paper_shop_dual',
     lockedDialogue: {
       speaker: '林小盏',
       text: '纸扎铺门口笑脸纸人直勾勾盯着桥头，铺门半掩却寒意逼人。没有名册上的凭据，进门恐难全身而退。',
-      catWarning: '【黑猫预警】黑猫对着门口纸人龇牙低吼（需第 2 幕并持有【镇民许愿名册残页】方可入内辨伪）。',
+      catWarning: '【黑猫预警】黑猫对着门口纸人龇牙低吼（需名册残页和⑤林家老宅的裂纹牌位）。',
     },
   },
 
@@ -458,8 +497,13 @@ export const SCENE_HOTSPOTS: HotspotDefinition[] = [
     id: 'school_corridor_door',
     zoneId: 'zone_3_school',
     label: '教学楼·绿灯走廊入口',
-    sublabel: '校园勘察',
-    kind: 'inspect',
+    sublabel: '法器支线 · 迟到的放学铃',
+    kind: 'puzzle_gate',
+    paperBridePuzzleId: 'school_classroom',
+    lockedDialogue: {
+      speaker: '林小盏', text: '绿色应急灯滋滋闪动，空荡荡的课桌间滚出一颗弹珠。',
+      catWarning: '黑猫追着弹珠跑向操场。找到小梁的作文本，或等第三幕再来。',
+    },
     x: 0.2,
     y: 1.8,
     z: -2.4,
@@ -536,8 +580,13 @@ export const SCENE_HOTSPOTS: HotspotDefinition[] = [
     id: 'pier_ticket_booth',
     zoneId: 'zone_7_pier',
     label: '昏黄旧售票亭',
-    sublabel: '渡口遗迹',
-    kind: 'inspect',
+    sublabel: '法器支线 · 未寄出的家书',
+    kind: 'puzzle_gate',
+    paperBridePuzzleId: 'pier_boat',
+    lockedDialogue: {
+      speaker: '林小盏', text: '柜台压着半张旧票，船夫好像在等谁。',
+      catWarning: '第二幕起，找老蒋说说话，再查看码头上那封未寄出的家书。',
+    },
     x: -4.6,
     y: 1.6,
     z: -2.2,
@@ -678,12 +727,12 @@ export const SCENE_HOTSPOTS: HotspotDefinition[] = [
     y: 2.6,
     z: -5.4,
     interactRadius: 2.9,
-    requiredItems: ['item_zhenxin_key'],
+    requiredItems: ['item_zhenxin_key', 'item_cracked_tablet', 'item_cinnabar_talisman'],
     requiredBloodSeals: 2,
     lockedDialogue: {
       speaker: '林小盏',
       text: '大雄宝殿巍峨朱红殿门紧闭，门内传来空洞宏大的千人低诵。须先破除两道古刹血封并取得【镇心佛钥】，方可推门直面极乐之梦的真核。',
-      catWarning: '【黑猫预警】黑猫对着紧闭殿门压低身子低吼（需持有【镇心佛钥】且血封 ≥ 2/3）。',
+      catWarning: '【黑猫预警】黑猫对着紧闭殿门压低身子低吼（需镇心佛钥、裂纹牌位、朱砂黄符与两道血封）。',
     },
   },
 
@@ -707,6 +756,9 @@ export interface GateCheckContext {
   schoolIronGateUnlocked: boolean;
   templeCenserLit: boolean;
   bloodSeals?: number;
+  collectedWarmthIds?: string[];
+  seenNpcStages?: Record<string, number[]>;
+  claimedChoiceKeys?: string[];
 }
 
 export function evaluateHotspotGate(
@@ -724,6 +776,19 @@ export function evaluateHotspotGate(
   }
   if (hotspot.kind === 'npc' || hotspot.kind === 'inspect') {
     return 'DIALOGUE_ONLY';
+  }
+
+  switch (hotspot.paperBridePuzzleId) {
+    case 'apothecary':
+      return ctx.collectedWarmthIds?.includes('warmth_03_herb_prescriptions') || ctx.seenNpcStages?.npc_sun_doctor?.length
+        ? 'UNLOCKED_INTERACTIVE' : 'SURFACE_LOCKED';
+    case 'school_classroom':
+      return ctx.currentAct >= 3 || ctx.collectedWarmthIds?.includes('warmth_06_liang_notebook')
+        ? 'UNLOCKED_INTERACTIVE' : 'SURFACE_LOCKED';
+    case 'pier_boat':
+      return ctx.currentAct >= 2 && ctx.collectedWarmthIds?.includes('warmth_08_jiang_letter') &&
+        ctx.claimedChoiceKeys?.includes('pier_spoke_after_act2')
+        ? 'UNLOCKED_INTERACTIVE' : 'SURFACE_LOCKED';
   }
 
   const reqAct = hotspot.requiredAct ?? 0;

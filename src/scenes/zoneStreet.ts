@@ -1,3 +1,4 @@
+import { tiledRoof } from './craft';
 import * as THREE from 'three';
 import { ZoneBuildContext, ZoneSceneResult, LanternRig, NpcBillboardRig } from './types';
 import {
@@ -209,7 +210,7 @@ export function buildStreetZone(ctx: ZoneBuildContext): ZoneSceneResult {
   );
   const chalkMat = new THREE.MeshStandardMaterial({ map: chalkTex, roughness: 0.9 });
   const chalkBoard = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.72, 0.08), chalkMat);
-  chalkBoard.position.set(0, 1.38, 0.36);
+  chalkBoard.position.set(0, 1.263, 0.28);
   chalkBoard.rotation.x = -0.14;
   chalkBoard.castShadow = true;
   stallGroup.add(chalkBoard);
@@ -243,6 +244,15 @@ export function buildStreetZone(ctx: ZoneBuildContext): ZoneSceneResult {
   alleyArch.position.set(3.1, 4.65, -4.4);
   alleyArch.castShadow = true;
   group.add(alleyArch);
+
+  // The alley turns behind the vending machine. Low roofline closes the
+  // empty gap between buildings without blocking the sealed wall.
+  const sideWall = new THREE.Mesh(new THREE.BoxGeometry(3.32, 3.26, .58), mats.greyBrick);
+  sideWall.position.set(6.17, 1.63, -5.74);
+  sideWall.receiveShadow = true;
+  const cap = tiledRoof(3.55, 1.33, .46);
+  cap.position.set(6.17, 3.32, -5.74);
+  group.add(sideWall, cap);
 
   // Spirit-vision hidden crimson talismans & blood-seal glyphs plastered across the alley wall
   const talTex1 = createTalismanDecalTexture('镇煞封印');
@@ -360,7 +370,7 @@ export function buildStreetZone(ctx: ZoneBuildContext): ZoneSceneResult {
   // Foreground overhead eave lintel connecting the foreground arcade pillars
   const fgBeam = new THREE.Mesh(new THREE.BoxGeometry(34, 0.32, 0.38), mats.darkWood);
   fgBeam.position.set(1.2, 5.5, 5.15);
-  group.add(fgBeam);
+  fgBeam.position.y+=2.8;group.add(fgBeam);
 
   // Note: Street 3-state NPCs (孙大夫, 赵师傅, 老耿) are spawned dynamically by TownEngine.
 
