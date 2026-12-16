@@ -2,8 +2,11 @@ import * as THREE from 'three';
 import { ZoneBuildContext, ZoneSceneResult, LanternRig, NpcBillboardRig } from './types';
 import {
   createBrickWallTextures,
+  createCanalWaterTextures,
   createFlagstoneTextures,
+  createLanternHaloTexture,
   createLatticeWindowTexture,
+  createRainRippleTexture,
   createRoofTileTexture,
   createSignboardTexture,
   createTalismanDecalTexture,
@@ -125,26 +128,98 @@ export function buildPaperShopZone(ctx: ZoneBuildContext): ZoneSceneResult {
 
   const embankmentMat = new THREE.MeshStandardMaterial({
     map: flagstoneTex.map,
+    normalMap: flagstoneTex.normalMap,
+    normalScale: new THREE.Vector2(0.85, 0.85),
     bumpMap: flagstoneTex.bumpMap,
-    bumpScale: 0.06,
+    bumpScale: 0.05,
     roughnessMap: flagstoneTex.roughnessMap,
     roughness: 0.75,
     metalness: 0.1,
   });
   wetMaterials.push(embankmentMat);
 
-  // Canal Water
+  // Canal Water with animated HD-2D pixel ripples
+  const waterTex = createCanalWaterTextures(ctx.maxAnisotropy);
+  waterTex.map.repeat.set(4, 14);
+  waterTex.normalMap?.repeat.set(4, 14);
   const waterMat = new THREE.MeshStandardMaterial({
-    color: 0x16272e,
-    emissive: new THREE.Color(0x0b161b),
+    map: waterTex.map,
+    normalMap: waterTex.normalMap,
+    normalScale: new THREE.Vector2(0.9, 0.9),
+    color: 0x3b6370,
+    emissive: new THREE.Color(0x0b1a20),
     roughness: 0.14,
-    metalness: 0.52,
+    metalness: 0.55,
   });
   const waterPlane = new THREE.Mesh(new THREE.PlaneGeometry(14, 48, 24, 24), waterMat);
   waterPlane.rotation.x = -Math.PI / 2;
   waterPlane.position.set(0, -1.05, -2);
   waterPlane.receiveShadow = true;
   group.add(waterPlane);
+
+  // Floating glowing Lotus River Lanterns (飘浮微光荷花河灯)
+  const lotusHaloTex = createLanternHaloTexture();
+  disposables.push(lotusHaloTex);
+  const lotusLanterns: { grp: THREE.Group; baseX: number; speed: number; phase: number; halo: THREE.SpriteMaterial }[] = [];
+  const lotusConfigs = [
+    { x: -1.6, z: -7.5, speed: 0.42, phase: 0.3 },
+    { x: 0.9, z: -3.2, speed: 0.36, phase: 1.9 },
+    { x: -0.7, z: 3.1, speed: 0.48, phase: 3.5 },
+    { x: 1.7, z: -11.4, speed: 0.38, phase: 4.8 },
+  ];
+  lotusConfigs.forEach((cfg) => {
+    const lGrp = new THREE.Group();
+    const pad = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.22, 0.2, 0.03, 8),
+      new THREE.MeshStandardMaterial({ color: 0x26442f, roughness: 0.8 })
+    );
+    lGrp.add(pad);
+    const petals = new THREE.Mesh(
+      new THREE.ConeGeometry(0.16, 0.14, 6),
+      new THREE.MeshStandardMaterial({
+        color: 0xf6c992,
+        emissive: new THREE.Color(0xff9a44),
+        emissiveIntensity: 1.35,
+        roughness: 0.5,
+      })
+    );
+    petals.rotation.x = Math.PI;
+    petals.position.y = 0.09;
+    lGrp.add(petals);
+    const haloMat = new THREE.SpriteMaterial({
+      map: lotusHaloTex,
+      color: 0xffa652,
+      transparent: true,
+      opacity: 0.55,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const halo = new THREE.Sprite(haloMat);
+    halo.scale.set(0.95, 0.95, 1);
+    halo.position.y = 0.18;
+    lGrp.add(halo);
+    lGrp.position.set(cfg.x, -1.01, cfg.z);
+    group.add(lGrp);
+    lotusLanterns.push({ grp: lGrp, baseX: cfg.x, speed: cfg.speed, phase: cfg.phase, halo: haloMat });
+  });
+
+  // Canal water rain-ripple rings
+  const rippleTex = createRainRippleTexture();
+  disposables.push(rippleTex);
+  const waterRipples: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; phase: number }[] = [];
+  for (let i = 0; i < 8; i++) {
+    const rMat = new THREE.MeshBasicMaterial({
+      map: rippleTex,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
+    const rMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.75), rMat);
+    rMesh.rotation.x = -Math.PI / 2;
+    rMesh.position.set(-2.4 + (i % 4) * 1.6, -1.02, -9.5 + Math.floor(i / 4) * 7.5);
+    group.add(rMesh);
+    waterRipples.push({ mesh: rMesh, mat: rMat, phase: i * 0.73 });
+  }
 
   const westBank = new THREE.Mesh(new THREE.BoxGeometry(16, 1.35, 18), embankmentMat);
   westBank.position.set(-11.4, -0.68, 0.5);
@@ -334,9 +409,38 @@ export function buildPaperShopZone(ctx: ZoneBuildContext): ZoneSceneResult {
     spiritOnlyObjects,
     lanterns,
     npcBillboards,
-    update: (elapsed: number, _delta: number, isSpirit: boolean) => {
+    update: (elapsed: number, delta: number, isSpirit: boolean, isRain: boolean) => {
+      // Animate flowing canal water UVs
+      waterTex.map.offset.y = (elapsed * 0.11) % 1;
+      waterTex.map.offset.x = Math.sin(elapsed * 0.35) * 0.04;
+      if (waterTex.normalMap) {
+        waterTex.normalMap.offset.copy(waterTex.map.offset);
+      }
       waterMat.emissiveIntensity = 0.35 + Math.sin(elapsed * 1.8) * 0.14;
-      waterMat.color.setHex(isSpirit ? 0x1c1216 : 0x16272e);
+      waterMat.color.setHex(isSpirit ? 0x361820 : 0x3b6370);
+
+      // Drift glowing lotus river lanterns along the canal
+      for (const l of lotusLanterns) {
+        l.grp.position.z += l.speed * delta;
+        if (l.grp.position.z > 7.5) l.grp.position.z = -14.5;
+        l.grp.position.x = l.baseX + Math.sin(elapsed * 0.8 + l.phase) * 0.28;
+        l.grp.position.y = -1.01 + Math.sin(elapsed * 2.2 + l.phase) * 0.025;
+        l.halo.color.setHex(isSpirit ? 0xd93838 : 0xffa652);
+        l.halo.opacity = (isSpirit ? 0.72 : 0.52) + Math.sin(elapsed * 4.5 + l.phase) * 0.1;
+      }
+
+      // Rain ripples on canal surface
+      for (const r of waterRipples) {
+        if (!isRain) {
+          r.mat.opacity = 0;
+          continue;
+        }
+        const cycle = (elapsed * 1.15 + r.phase) % 1;
+        const scale = 0.3 + cycle * 1.35;
+        r.mesh.scale.set(scale, scale, 1);
+        r.mat.opacity = (1 - cycle) * 0.52;
+      }
+
       // Subtle eerie head turn of the smiling paper effigies in Spirit Vision
       effigyLeft.rotation.y = isSpirit ? Math.sin(elapsed * 1.5) * 0.25 : 0;
       effigyRight.rotation.y = isSpirit ? -Math.sin(elapsed * 1.5) * 0.25 : 0;

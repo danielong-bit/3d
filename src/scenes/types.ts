@@ -4,6 +4,7 @@ import { LingfoAssetLoader } from '../engine/assetLoader';
 export interface LanternRig {
   pivot: THREE.Object3D;
   glowMat: THREE.MeshStandardMaterial;
+  haloMat?: THREE.SpriteMaterial;
   light?: THREE.PointLight;
   baseColor: number;
   spiritColor: number;

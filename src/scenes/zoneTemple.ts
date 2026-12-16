@@ -5,6 +5,7 @@ import {
   createBrickWallTextures,
   createFlagstoneTextures,
   createLatticeWindowTexture,
+  createPixelSmokeTexture,
   createRoofTileTexture,
   createSignboardTexture,
   createTalismanDecalTexture,
@@ -53,8 +54,10 @@ export function buildTempleZone(ctx: ZoneBuildContext): ZoneSceneResult {
     plasterWall: new THREE.MeshStandardMaterial({ color: 0xc2b9a8, roughness: 0.9 }),
     templeRedWall: new THREE.MeshStandardMaterial({
       map: redWallTex.map,
+      normalMap: redWallTex.normalMap,
+      normalScale: new THREE.Vector2(0.85, 0.85),
       bumpMap: redWallTex.bumpMap,
-      bumpScale: 0.08,
+      bumpScale: 0.06,
       roughness: 0.84,
     }),
     stonePlinth: new THREE.MeshStandardMaterial({ color: 0x52555c, roughness: 0.84 }),
@@ -62,6 +65,8 @@ export function buildTempleZone(ctx: ZoneBuildContext): ZoneSceneResult {
     lacquerRedWood: new THREE.MeshStandardMaterial({ map: redWoodTex, roughness: 0.48 }),
     roofTile: new THREE.MeshStandardMaterial({
       map: roofTex.map,
+      normalMap: roofTex.normalMap,
+      normalScale: new THREE.Vector2(0.9, 0.9),
       roughness: 0.56,
       metalness: 0.18,
     }),
@@ -82,8 +87,10 @@ export function buildTempleZone(ctx: ZoneBuildContext): ZoneSceneResult {
 
   const courtyardMat = new THREE.MeshStandardMaterial({
     map: flagstoneTex.map,
+    normalMap: flagstoneTex.normalMap,
+    normalScale: new THREE.Vector2(0.85, 0.85),
     bumpMap: flagstoneTex.bumpMap,
-    bumpScale: 0.06,
+    bumpScale: 0.05,
     roughnessMap: flagstoneTex.roughnessMap,
     roughness: 0.8,
     metalness: 0.08,
@@ -322,6 +329,29 @@ export function buildTempleZone(ctx: ZoneBuildContext): ZoneSceneResult {
   const ashBed = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 0.12, 12), emberMat);
   ashBed.position.y = 1.82;
   censer.add(ashBed);
+
+  // Rising pixel-feel incense smoke puffs (青灰香烟 -> [Q]灵视下异化为幽红引魂烟)
+  const smokeTex = createPixelSmokeTexture();
+  const smokePuffs: { sprite: THREE.Sprite; mat: THREE.SpriteMaterial; phase: number; drift: number }[] = [];
+  for (let s = 0; s < 22; s++) {
+    const sMat = new THREE.SpriteMaterial({
+      map: smokeTex,
+      color: 0x99aeb5,
+      transparent: true,
+      opacity: 0.45,
+      depthWrite: false,
+    });
+    const puff = new THREE.Sprite(sMat);
+    puff.position.set(0, 1.98, 0);
+    censer.add(puff);
+    smokePuffs.push({
+      sprite: puff,
+      mat: sMat,
+      phase: s / 22,
+      drift: ((s % 5) - 2) * 0.14,
+    });
+  }
+
   group.add(censer);
 
   // ====== Eastern Moon Gate (通往后院的月洞门) + Rear Courtyard Mist-Seeping Ancient Well (渗雾古井) ======
@@ -442,6 +472,20 @@ export function buildTempleZone(ctx: ZoneBuildContext): ZoneSceneResult {
       wellMist.rotation.y = elapsed * 0.55;
       mistMat.color.setHex(isSpirit ? 0x6e1a20 : 0x4b5b63);
 
+      // Animate rising bronze censer incense smoke
+      for (const p of smokePuffs) {
+        const life = (elapsed * 0.24 + p.phase) % 1;
+        p.sprite.position.y = 1.98 + life * 3.6;
+        p.sprite.position.x = Math.sin(elapsed * 1.3 + p.phase * 9) * (0.14 + life * 0.42) + p.drift * life;
+        p.sprite.position.z = Math.cos(elapsed * 1.1 + p.phase * 7) * (0.1 + life * 0.25);
+        const sc = 0.26 + life * 0.85;
+        p.sprite.scale.set(sc, sc, 1);
+        p.mat.color.setHex(isSpirit ? 0xc4252d : 0x99aeb5);
+        const fadeIn = Math.min(1, life * 4);
+        const fadeOut = 1 - life;
+        p.mat.opacity = fadeIn * fadeOut * (isSpirit ? 0.62 : 0.44);
+      }
+
       // Evolve Grand Mahavira Hall Doors based on templeStage (0 -> 1 ash -> 2 blood-seeping & open!)
       ashOverlayMat.opacity = templeStage >= 1 ? 0.35 : 0;
       bloodSeepMat.opacity = templeStage >= 2 ? 0.45 + Math.sin(elapsed * 2.2) * 0.1 : 0;
@@ -456,6 +500,8 @@ export function buildTempleZone(ctx: ZoneBuildContext): ZoneSceneResult {
       });
     },
     dispose: () => {
+      smokeTex.dispose();
+      smokePuffs.forEach((p) => p.mat.dispose());
       group.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {
           const mesh = obj as THREE.Mesh;

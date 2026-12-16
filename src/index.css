@@ -84,3 +84,106 @@
 .antique-scroll::-webkit-scrollbar-thumb:hover {
   background: rgba(207, 167, 110, 0.7);
 }
+
+/* ============ Pack 4: Cinematic 2.5D Atmosphere & Transitions (compositor-only, zero backdrop-blur) ============ */
+@keyframes spiritInkRipple {
+  0% {
+    transform: translate(-50%, -50%) scale(0.08);
+    opacity: 0.92;
+  }
+  55% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.8);
+    opacity: 0;
+  }
+}
+
+@keyframes spiritChromaticFlash {
+  0% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes lowYangHeartbeat {
+  0%, 100% {
+    opacity: 0.32;
+    transform: scale(1);
+  }
+  22% {
+    opacity: 0.85;
+    transform: scale(1.012);
+  }
+  38% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  54% {
+    opacity: 0.92;
+    transform: scale(1.015);
+  }
+}
+
+@keyframes zoneInkFade {
+  0% {
+    opacity: 0;
+  }
+  26% {
+    opacity: 0.94;
+  }
+  72% {
+    opacity: 0.88;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes zonePlaqueReveal {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px) scale(1.02);
+  }
+}
+
+.anim-spirit-ripple {
+  animation: spiritInkRipple 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.anim-spirit-flash {
+  animation: spiritChromaticFlash 0.35s ease-out forwards;
+}
+
+.anim-low-yang-heartbeat {
+  animation: lowYangHeartbeat 2.4s ease-in-out infinite;
+}
+
+.anim-zone-ink-fade {
+  animation: zoneInkFade 0.56s ease-in-out forwards;
+}
+
+.anim-zone-plaque {
+  animation: zonePlaqueReveal 1.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.film-grain-overlay {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.42'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 160px 160px;
+}
