@@ -1,0 +1,837 @@
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { ZoneId, ZONE_BY_ID, WalkPortal } from '../data/worldMap';
+import { WeatherMode } from '../store/gameStore';
+import { HotspotDefinition, SCENE_HOTSPOTS, evaluateHotspotGate } from '../data/questsAndGates';
+import {
+  createBlackCatSprites,
+  createLinXiaozhanSprites,
+  SpriteDirection,
+} from './pixelSprites';
+import { createContactShadowTexture } from './proceduralTextures';
+import { LingfoAssetLoader } from './assetLoader';
+import { audioSynth } from './audioSynth';
+import { ZoneSceneResult } from '../scenes/types';
+import { buildArchwayZone } from '../scenes/zoneArchway';
+import { buildStreetZone } from '../scenes/zoneStreet';
+import { buildLinHouseZone } from '../scenes/zoneLinHouse';
+import { buildPaperShopZone } from '../scenes/zonePaperShop';
+import { buildSchoolZone } from '../scenes/zoneSchool';
+import { buildMysteryHouseZone } from '../scenes/zoneMysteryHouse';
+import { buildPierZone } from '../scenes/zonePier';
+import { buildGraveyardZone } from '../scenes/zoneGraveyard';
+import { buildTempleZone } from '../scenes/zoneTemple';
+
+export interface EngineSnapshot {
+  zoneId: ZoneId;
+  pendingSpawn: { x: number; z: number } | null;
+  weather: WeatherMode;
+  isSpiritVision: boolean;
+  isPaused: boolean;
+  currentAct: number;
+  templeStage: number;
+  inventoryIds: string[];
+  schoolIronGateUnlocked: boolean;
+  templeCenserLit: boolean;
+}
+
+export interface EngineCallbacks {
+  onNearbyHotspotChange: (hotspot: HotspotDefinition | null, catAlert: boolean) => void;
+  onNearbyPortalChange: (portal: WalkPortal | null) => void;
+  onTriggerInteract: (hotspot: HotspotDefinition) => void;
+  onTriggerPortal: (portal: WalkPortal) => void;
+  onConsumePendingSpawn: () => void;
+}
+
+// Reusable math instances (zero GC in animation loop)
+const _targetCamPos = new THREE.Vector3();
+const _lookAtPos = new THREE.Vector3();
+const _targetFogColor = new THREE.Color();
+const _targetBgColor = new THREE.Color();
+const _targetSunColor = new THREE.Color();
+const _targetHemiSky = new THREE.Color();
+const _targetHemiGround = new THREE.Color();
+
+function detectSoftwareWebGL(): boolean {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (!gl) return true;
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+    const gpu = String(gl.getParameter(param));
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+  } catch {
+    return false;
+  }
+}
+
+export class TownEngine {
+  private container: HTMLElement;
+  private renderer: THREE.WebGLRenderer;
+  private scene: THREE.Scene;
+  private camera: THREE.PerspectiveCamera;
+  private clock = new THREE.Clock();
+  private isSoftwareGl: boolean;
+  private maxAnisotropy: number;
+  private frameId = 0;
+  private disposed = false;
+
+  // Lighting & Atmosphere
+  private sunLight: THREE.DirectionalLight;
+  private hemiLight: THREE.HemisphereLight;
+  private fillLight: THREE.DirectionalLight;
+  private fog: THREE.FogExp2;
+
+  // Weather Particles (Rain / Floating Black Ash)
+  private weatherPoints: THREE.Points;
+  private weatherMat: THREE.PointsMaterial;
+  private particlePositions: Float32Array;
+  private particleCount = 750;
+
+  // Player (林小盏) & Oil Lamp PointLight + Black Cat (黑猫)
+  private playerGroup: THREE.Group;
+  private playerSprite: THREE.Sprite;
+  private playerShadow: THREE.Mesh;
+  private oilLampLight: THREE.PointLight;
+  private linFrames = createLinXiaozhanSprites();
+  private playerDir: SpriteDirection = 'front';
+  private walkAnimTimer = 0;
+  private stepAudioTimer = 0;
+
+  private catGroup: THREE.Group;
+  private catSprite: THREE.Sprite;
+  private catShadow: THREE.Mesh;
+  private catFrames = createBlackCatSprites();
+  private catFacing: 'left' | 'right' = 'right';
+  private catAlert = false;
+
+  private contactShadowTex = createContactShadowTexture();
+  public assetLoader = new LingfoAssetLoader();
+
+  // Active Zone
+  private activeZone: ZoneSceneResult | null = null;
+  private activeHotspots: HotspotDefinition[] = [];
+  private activePortals: WalkPortal[] = [];
+  private nearestHotspot: HotspotDefinition | null = null;
+  private nearestPortal: WalkPortal | null = null;
+
+  // Input & Snapshot
+  private keys = new Set<string>();
+  private snapshot: EngineSnapshot;
+  private callbacks: EngineCallbacks;
+
+  constructor(
+    container: HTMLElement,
+    initialSnapshot: EngineSnapshot,
+    callbacks: EngineCallbacks
+  ) {
+    this.container = container;
+    this.snapshot = { ...initialSnapshot };
+    this.callbacks = callbacks;
+    this.isSoftwareGl = detectSoftwareWebGL();
+
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: !this.isSoftwareGl,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    this.renderer.setSize(
+      container.clientWidth || window.innerWidth,
+      container.clientHeight || window.innerHeight
+    );
+    this.renderer.shadowMap.enabled = !this.isSoftwareGl;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.maxAnisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+    container.appendChild(this.renderer.domElement);
+
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0xc5b8a4);
+    this.fog = new THREE.FogExp2(0xc5b8a4, 0.022);
+    this.scene.fog = this.fog;
+
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
+
+    const aspect =
+      (container.clientWidth || window.innerWidth) /
+      (container.clientHeight || window.innerHeight);
+    this.camera = new THREE.PerspectiveCamera(42, aspect, 0.1, 140);
+    this.camera.position.set(-5.5, 2.85, 9.6);
+
+    this.hemiLight = new THREE.HemisphereLight(0xd9e4ef, 0x4c3d2d, 0.72);
+    this.scene.add(this.hemiLight);
+
+    this.sunLight = new THREE.DirectionalLight(0xffe1b0, 1.9);
+    this.sunLight.position.set(14, 18, 12);
+    this.sunLight.castShadow = !this.isSoftwareGl;
+    this.sunLight.shadow.mapSize.width = 2048;
+    this.sunLight.shadow.mapSize.height = 2048;
+    this.sunLight.shadow.camera.near = 2;
+    this.sunLight.shadow.camera.far = 60;
+    this.sunLight.shadow.camera.left = -22;
+    this.sunLight.shadow.camera.right = 22;
+    this.sunLight.shadow.camera.top = 18;
+    this.sunLight.shadow.camera.bottom = -18;
+    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.normalBias = 0.02;
+    this.scene.add(this.sunLight);
+
+    this.fillLight = new THREE.DirectionalLight(0x7c97b0, 0.42);
+    this.fillLight.position.set(-10, 7, 8);
+    this.scene.add(this.fillLight);
+
+    // Rain / Falling Black Ash Particles
+    this.particlePositions = new Float32Array(this.particleCount * 3);
+    for (let i = 0; i < this.particleCount; i++) {
+      this.particlePositions[i * 3] = (Math.random() - 0.5) * 32;
+      this.particlePositions[i * 3 + 1] = Math.random() * 14;
+      this.particlePositions[i * 3 + 2] = (Math.random() - 0.5) * 18;
+    }
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute('position', new THREE.BufferAttribute(this.particlePositions, 3));
+    this.weatherMat = new THREE.PointsMaterial({
+      color: 0xbdd0db,
+      size: 0.085,
+      transparent: true,
+      opacity: 0.58,
+      depthWrite: false,
+    });
+    this.weatherPoints = new THREE.Points(pGeo, this.weatherMat);
+    this.weatherPoints.frustumCulled = false;
+    this.weatherPoints.visible = initialSnapshot.weather !== 'sunny';
+    this.scene.add(this.weatherPoints);
+
+    // Player (林小盏) + Contact Shadow + Oil Lamp PointLight
+    this.playerGroup = new THREE.Group();
+    const playerMat = new THREE.SpriteMaterial({
+      map: this.linFrames.front[0],
+      transparent: true,
+      alphaTest: 0.1,
+    });
+    this.playerSprite = new THREE.Sprite(playerMat);
+    this.playerSprite.scale.set(1.22, 1.84, 1);
+    this.playerSprite.position.y = 0.92;
+    this.playerGroup.add(this.playerSprite);
+
+    this.playerShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.12, 0.56),
+      new THREE.MeshBasicMaterial({
+        map: this.contactShadowTex,
+        transparent: true,
+        depthWrite: false,
+        opacity: 0.72,
+      })
+    );
+    this.playerShadow.rotation.x = -Math.PI / 2;
+    this.playerShadow.position.y = 0.03;
+    this.playerGroup.add(this.playerShadow);
+
+    this.oilLampLight = new THREE.PointLight(0xffb454, 3.6, 11.5, 1.65);
+    this.oilLampLight.position.set(0.35, 1.12, 0.45);
+    this.playerGroup.add(this.oilLampLight);
+    this.scene.add(this.playerGroup);
+
+    // Companion Black Cat
+    this.catGroup = new THREE.Group();
+    const catMat = new THREE.SpriteMaterial({
+      map: this.catFrames.right[0],
+      transparent: true,
+      alphaTest: 0.1,
+    });
+    this.catSprite = new THREE.Sprite(catMat);
+    this.catSprite.scale.set(0.76, 0.64, 1);
+    this.catSprite.position.y = 0.32;
+    this.catGroup.add(this.catSprite);
+
+    this.catShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.68, 0.34),
+      new THREE.MeshBasicMaterial({
+        map: this.contactShadowTex,
+        transparent: true,
+        depthWrite: false,
+        opacity: 0.62,
+      })
+    );
+    this.catShadow.rotation.x = -Math.PI / 2;
+    this.catShadow.position.y = 0.025;
+    this.catGroup.add(this.catShadow);
+    this.scene.add(this.catGroup);
+
+    this.loadZone(initialSnapshot.zoneId, initialSnapshot.pendingSpawn);
+
+    window.addEventListener('resize', this.handleResize);
+    window.addEventListener('keydown', this.handleKeyDown);
+    window.addEventListener('keyup', this.handleKeyUp);
+    this.renderer.domElement.addEventListener('webglcontextlost', this.handleContextLost, false);
+
+    if (!this.isSoftwareGl) {
+      this.renderer.compile(this.scene, this.camera);
+    }
+
+    this.clock.start();
+    this.tick();
+  }
+
+  public syncSnapshot(next: EngineSnapshot) {
+    const zoneChanged = next.zoneId !== this.snapshot.zoneId;
+    const visionChanged = next.isSpiritVision !== this.snapshot.isSpiritVision;
+    const weatherChanged = next.weather !== this.snapshot.weather;
+
+    this.snapshot = { ...next };
+
+    if (zoneChanged) {
+      this.loadZone(next.zoneId, next.pendingSpawn);
+      if (next.pendingSpawn) {
+        this.callbacks.onConsumePendingSpawn();
+      }
+    }
+    if (visionChanged) {
+      this.applySpiritObjectsVisibility(next.isSpiritVision);
+      audioSynth.playSpiritToggle(next.isSpiritVision);
+    }
+    if (weatherChanged) {
+      this.weatherPoints.visible = next.weather !== 'sunny';
+      if (next.weather === 'ash') {
+        this.weatherMat.color.setHex(0x282428);
+        this.weatherMat.size = 0.14;
+        this.weatherMat.opacity = 0.78;
+      } else {
+        this.weatherMat.color.setHex(0xbdd0db);
+        this.weatherMat.size = 0.085;
+        this.weatherMat.opacity = 0.58;
+      }
+      audioSynth.setRainAmbience(next.weather === 'rain');
+    }
+    if (next.isPaused) {
+      this.keys.clear();
+    }
+  }
+
+  public triggerInteractionFromUI() {
+    if (this.nearestHotspot) {
+      this.callbacks.onTriggerInteract(this.nearestHotspot);
+    } else if (this.nearestPortal) {
+      this.callbacks.onTriggerPortal(this.nearestPortal);
+    }
+  }
+
+  private loadZone(zoneId: ZoneId, customSpawn: { x: number; z: number } | null) {
+    if (this.activeZone) {
+      this.scene.remove(this.activeZone.group);
+      this.activeZone.dispose();
+      this.activeZone = null;
+    }
+
+    const buildCtx = {
+      maxAnisotropy: this.maxAnisotropy,
+      isSoftwareGl: this.isSoftwareGl,
+      assetLoader: this.assetLoader,
+      contactShadowTex: this.contactShadowTex,
+    };
+
+    switch (zoneId) {
+      case 'zone_9_archway':
+        this.activeZone = buildArchwayZone(buildCtx);
+        break;
+      case 'zone_5_lin_house':
+        this.activeZone = buildLinHouseZone(buildCtx);
+        break;
+      case 'zone_6_paper_shop':
+        this.activeZone = buildPaperShopZone(buildCtx);
+        break;
+      case 'zone_3_school':
+        this.activeZone = buildSchoolZone(buildCtx);
+        break;
+      case 'zone_4_mystery_house':
+        this.activeZone = buildMysteryHouseZone(buildCtx);
+        break;
+      case 'zone_7_pier':
+        this.activeZone = buildPierZone(buildCtx);
+        break;
+      case 'zone_8_graveyard':
+        this.activeZone = buildGraveyardZone(buildCtx);
+        break;
+      case 'zone_2_temple':
+        this.activeZone = buildTempleZone(buildCtx);
+        break;
+      case 'zone_1_street':
+      default:
+        this.activeZone = buildStreetZone(buildCtx);
+        break;
+    }
+
+    this.scene.add(this.activeZone.group);
+    this.activeHotspots = SCENE_HOTSPOTS.filter((h) => h.zoneId === zoneId);
+    this.activePortals = ZONE_BY_ID[zoneId]?.portals ?? [];
+
+    const spawn = customSpawn ?? ZONE_BY_ID[zoneId]?.spawn ?? { x: 0, z: 1.5 };
+    const clampedX = THREE.MathUtils.clamp(
+      spawn.x,
+      this.activeZone.bounds.minX,
+      this.activeZone.bounds.maxX
+    );
+    const clampedZ = THREE.MathUtils.clamp(
+      spawn.z,
+      this.activeZone.bounds.minZ,
+      this.activeZone.bounds.maxZ
+    );
+    const gy = this.activeZone.getGroundHeight(clampedX, clampedZ);
+    this.playerGroup.position.set(clampedX, gy, clampedZ);
+    this.catGroup.position.set(
+      THREE.MathUtils.clamp(clampedX - 1.15, this.activeZone.bounds.minX, this.activeZone.bounds.maxX),
+      gy,
+      THREE.MathUtils.clamp(clampedZ + 0.3, this.activeZone.bounds.minZ, this.activeZone.bounds.maxZ)
+    );
+
+    this.camera.position.set(clampedX, gy + 2.85, clampedZ + 8.1);
+    this.camera.lookAt(clampedX, gy + 1.45, clampedZ - 1.5);
+
+    this.applySpiritObjectsVisibility(this.snapshot.isSpiritVision);
+    this.nearestHotspot = null;
+    this.nearestPortal = null;
+    this.callbacks.onNearbyHotspotChange(null, false);
+    this.callbacks.onNearbyPortalChange(null);
+  }
+
+  private applySpiritObjectsVisibility(isSpirit: boolean) {
+    if (!this.activeZone) return;
+    this.activeZone.spiritOnlyObjects.forEach((obj) => {
+      obj.visible = isSpirit;
+    });
+    this.activeZone.npcBillboards.forEach((npc) => {
+      (npc.sprite.material as THREE.SpriteMaterial).map = isSpirit ? npc.spiritTex : npc.surfaceTex;
+      (npc.sprite.material as THREE.SpriteMaterial).needsUpdate = true;
+    });
+  }
+
+  private handleResize = () => {
+    if (this.disposed) return;
+    const w = this.container.clientWidth || window.innerWidth;
+    const h = this.container.clientHeight || window.innerHeight;
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h);
+  };
+
+  private handleContextLost = (e: Event) => {
+    e.preventDefault();
+  };
+
+  private handleKeyDown = (e: KeyboardEvent) => {
+    const code = e.code;
+    if (
+      code === 'KeyW' ||
+      code === 'KeyA' ||
+      code === 'KeyS' ||
+      code === 'KeyD' ||
+      code === 'ShiftLeft' ||
+      code === 'ShiftRight' ||
+      code === 'ArrowUp' ||
+      code === 'ArrowDown' ||
+      code === 'ArrowLeft' ||
+      code === 'ArrowRight'
+    ) {
+      this.keys.add(code);
+    }
+
+    if ((code === 'KeyE' || code === 'Space') && !this.snapshot.isPaused && !e.repeat) {
+      if (this.nearestHotspot) {
+        e.preventDefault();
+        this.callbacks.onTriggerInteract(this.nearestHotspot);
+      } else if (this.nearestPortal) {
+        e.preventDefault();
+        this.callbacks.onTriggerPortal(this.nearestPortal);
+      }
+    }
+  };
+
+  private handleKeyUp = (e: KeyboardEvent) => {
+    this.keys.delete(e.code);
+  };
+
+  private updatePlayerAndCat(delta: number, elapsed: number) {
+    if (!this.activeZone) return;
+
+    let vx = 0;
+    let vz = 0;
+    if (!this.snapshot.isPaused) {
+      if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) vx -= 1;
+      if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) vx += 1;
+      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) vz -= 1;
+      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) vz += 1;
+    }
+
+    const isMoving = vx !== 0 || vz !== 0;
+    const isRunning = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    const speed = isRunning ? 5.3 : 3.45;
+
+    if (isMoving) {
+      const len = Math.hypot(vx, vz);
+      vx /= len;
+      vz /= len;
+
+      const { bounds } = this.activeZone;
+      this.playerGroup.position.x = THREE.MathUtils.clamp(
+        this.playerGroup.position.x + vx * speed * delta,
+        bounds.minX,
+        bounds.maxX
+      );
+      this.playerGroup.position.z = THREE.MathUtils.clamp(
+        this.playerGroup.position.z + vz * speed * 0.78 * delta,
+        bounds.minZ,
+        bounds.maxZ
+      );
+
+      if (Math.abs(vx) >= Math.abs(vz)) {
+        this.playerDir = vx > 0 ? 'right' : 'left';
+      } else {
+        this.playerDir = vz > 0 ? 'front' : 'back';
+      }
+
+      this.walkAnimTimer += delta * (isRunning ? 10 : 7);
+      this.stepAudioTimer += delta * (isRunning ? 1.45 : 1);
+      if (this.stepAudioTimer > 0.36) {
+        this.stepAudioTimer = 0;
+        audioSynth.playStep();
+      }
+    } else {
+      this.walkAnimTimer = 0;
+    }
+
+    const targetPlayerY = this.activeZone.getGroundHeight(
+      this.playerGroup.position.x,
+      this.playerGroup.position.z
+    );
+    this.playerGroup.position.y = THREE.MathUtils.damp(
+      this.playerGroup.position.y,
+      targetPlayerY,
+      14,
+      delta
+    );
+
+    const frameIndex = isMoving ? Math.floor(this.walkAnimTimer) % 4 : 0;
+    const pMat = this.playerSprite.material as THREE.SpriteMaterial;
+    const targetTex = this.linFrames[this.playerDir][frameIndex];
+    if (pMat.map !== targetTex) {
+      pMat.map = targetTex;
+      pMat.needsUpdate = true;
+    }
+
+    const lampOffsetX = this.playerDir === 'left' ? -0.42 : 0.42;
+    this.oilLampLight.position.x = THREE.MathUtils.damp(
+      this.oilLampLight.position.x,
+      lampOffsetX,
+      10,
+      delta
+    );
+    const flicker = Math.sin(elapsed * 9.5) * 0.18 + Math.sin(elapsed * 17.3) * 0.08;
+    const baseLampIntensity = this.snapshot.isSpiritVision
+      ? 5.2
+      : this.snapshot.weather !== 'sunny'
+        ? 4.3
+        : 2.5;
+    this.oilLampLight.intensity = baseLampIntensity + flicker;
+
+    // ====== Proximity Hotspot & Black Cat Sensing ======
+    let closest: HotspotDefinition | null = null;
+    let closestDist = Infinity;
+    let nearAnomaly = this.snapshot.isSpiritVision;
+
+    for (const h of this.activeHotspots) {
+      const dist = Math.hypot(
+        this.playerGroup.position.x - h.x,
+        this.playerGroup.position.z - h.z
+      );
+
+      if (dist < h.interactRadius + 1.4) {
+        const status = evaluateHotspotGate(h, {
+          currentAct: this.snapshot.currentAct,
+          inventoryIds: this.snapshot.inventoryIds,
+          schoolIronGateUnlocked: this.snapshot.schoolIronGateUnlocked,
+          templeCenserLit: this.snapshot.templeCenserLit,
+        });
+        if (
+          status === 'SURFACE_LOCKED' ||
+          h.kind === 'puzzle_gate' ||
+          h.id === 'street_vending_machine'
+        ) {
+          nearAnomaly = true;
+        }
+      }
+
+      if (dist < h.interactRadius && dist < closestDist) {
+        closest = h;
+        closestDist = dist;
+      }
+    }
+
+    if (closest?.id !== this.nearestHotspot?.id || nearAnomaly !== this.catAlert) {
+      this.nearestHotspot = closest;
+      this.catAlert = nearAnomaly;
+      this.callbacks.onNearbyHotspotChange(closest, nearAnomaly);
+    }
+
+    // ====== Walkable Edge Portal Detection ======
+    let closestPortal: WalkPortal | null = null;
+    let closestPortalDist = Infinity;
+    for (const p of this.activePortals) {
+      if (p.requiresIronGate && !this.snapshot.schoolIronGateUnlocked) continue;
+      const dist = Math.hypot(
+        this.playerGroup.position.x - p.x,
+        this.playerGroup.position.z - p.z
+      );
+      if (dist < p.radius && dist < closestPortalDist) {
+        closestPortal = p;
+        closestPortalDist = dist;
+      }
+    }
+
+    if (closestPortal?.id !== this.nearestPortal?.id) {
+      this.nearestPortal = closestPortal;
+      this.callbacks.onNearbyPortalChange(closestPortal);
+    }
+
+    // ====== Black Cat Smart Follow AI ======
+    const followOffsetX = this.playerDir === 'left' ? 1.15 : -1.15;
+    const desiredCatX = THREE.MathUtils.clamp(
+      this.playerGroup.position.x + followOffsetX,
+      this.activeZone.bounds.minX,
+      this.activeZone.bounds.maxX
+    );
+    const desiredCatZ = THREE.MathUtils.clamp(
+      this.playerGroup.position.z + 0.35,
+      this.activeZone.bounds.minZ,
+      this.activeZone.bounds.maxZ
+    );
+
+    const catDx = desiredCatX - this.catGroup.position.x;
+    const catDz = desiredCatZ - this.catGroup.position.z;
+    const catDist = Math.hypot(catDx, catDz);
+
+    if (catDist > 0.14) {
+      this.catGroup.position.x = THREE.MathUtils.damp(
+        this.catGroup.position.x,
+        desiredCatX,
+        4.2,
+        delta
+      );
+      this.catGroup.position.z = THREE.MathUtils.damp(
+        this.catGroup.position.z,
+        desiredCatZ,
+        4.2,
+        delta
+      );
+      if (Math.abs(catDx) > 0.06) {
+        this.catFacing = catDx > 0 ? 'right' : 'left';
+      }
+    }
+
+    const catTargetY = this.activeZone.getGroundHeight(
+      this.catGroup.position.x,
+      this.catGroup.position.z
+    );
+    this.catGroup.position.y = THREE.MathUtils.damp(
+      this.catGroup.position.y,
+      catTargetY,
+      12,
+      delta
+    );
+
+    const cMat = this.catSprite.material as THREE.SpriteMaterial;
+    let nextCatTex: THREE.CanvasTexture;
+    if (this.catAlert) {
+      nextCatTex =
+        this.catFacing === 'right' ? this.catFrames.alertRight : this.catFrames.alertLeft;
+    } else {
+      const catStep = catDist > 0.25 ? Math.floor(elapsed * 7) % 2 : 0;
+      nextCatTex =
+        this.catFacing === 'right' ? this.catFrames.right[catStep] : this.catFrames.left[catStep];
+    }
+    if (cMat.map !== nextCatTex) {
+      cMat.map = nextCatTex;
+      cMat.needsUpdate = true;
+    }
+
+    // Smooth Low-Angle 2.5D Perspective Camera Follow
+    const camX = THREE.MathUtils.clamp(
+      this.playerGroup.position.x,
+      this.activeZone.bounds.minX + 3.0,
+      this.activeZone.bounds.maxX - 3.0
+    );
+    const camY = this.playerGroup.position.y + 2.75;
+    const camZ = this.playerGroup.position.z + 8.05;
+    _targetCamPos.set(camX, camY, camZ);
+
+    this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, _targetCamPos.x, 5.2, delta);
+    this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, _targetCamPos.y, 5.2, delta);
+    this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, _targetCamPos.z, 5.2, delta);
+
+    _lookAtPos.set(
+      this.camera.position.x * 0.85 + this.playerGroup.position.x * 0.15,
+      this.playerGroup.position.y + 1.25,
+      this.playerGroup.position.z - 1.35
+    );
+    this.camera.lookAt(_lookAtPos);
+  }
+
+  private updateAtmosphere(delta: number, elapsed: number) {
+    const isSpirit = this.snapshot.isSpiritVision;
+    const isRain = this.snapshot.weather === 'rain';
+    const isAsh = this.snapshot.weather === 'ash';
+
+    if (isSpirit) {
+      _targetFogColor.setHex(0x160c10);
+      _targetBgColor.setHex(0x12090c);
+      _targetSunColor.setHex(0xc43931);
+      _targetHemiSky.setHex(0x522128);
+      _targetHemiGround.setHex(0x1a1216);
+    } else if (isAsh) {
+      _targetFogColor.setHex(0x312c2e);
+      _targetBgColor.setHex(0x282326);
+      _targetSunColor.setHex(0xb88f7a);
+      _targetHemiSky.setHex(0x5c5357);
+      _targetHemiGround.setHex(0x241d1c);
+    } else if (isRain) {
+      _targetFogColor.setHex(0x55646d);
+      _targetBgColor.setHex(0x4a5963);
+      _targetSunColor.setHex(0x9fb8c7);
+      _targetHemiSky.setHex(0x7c93a3);
+      _targetHemiGround.setHex(0x283238);
+    } else {
+      _targetFogColor.setHex(0xd4c3a8);
+      _targetBgColor.setHex(0xc9b89c);
+      _targetSunColor.setHex(0xffdfa6);
+      _targetHemiSky.setHex(0xe5edf5);
+      _targetHemiGround.setHex(0x5c4734);
+    }
+
+    const lerpAmt = 1 - Math.exp(-4.5 * delta);
+    this.fog.color.lerp(_targetFogColor, lerpAmt);
+    (this.scene.background as THREE.Color).lerp(_targetBgColor, lerpAmt);
+    const targetDensity = isSpirit ? 0.056 : isAsh ? 0.045 : isRain ? 0.038 : 0.017;
+    this.fog.density = THREE.MathUtils.damp(this.fog.density, targetDensity, 4.5, delta);
+
+    this.sunLight.color.lerp(_targetSunColor, lerpAmt);
+    const targetSunInt = isSpirit ? 0.65 : isAsh ? 0.72 : isRain ? 0.82 : 2.15;
+    this.sunLight.intensity = THREE.MathUtils.damp(this.sunLight.intensity, targetSunInt, 4.5, delta);
+
+    this.hemiLight.color.lerp(_targetHemiSky, lerpAmt);
+    this.hemiLight.groundColor.lerp(_targetHemiGround, lerpAmt);
+    const targetHemiInt = isSpirit ? 0.42 : isAsh ? 0.56 : isRain ? 0.68 : 0.85;
+    this.hemiLight.intensity = THREE.MathUtils.damp(this.hemiLight.intensity, targetHemiInt, 4.5, delta);
+
+    if (this.activeZone) {
+      const targetRough = isRain ? 0.24 : 0.82;
+      const targetMetal = isRain ? 0.24 : 0.08;
+      for (const m of this.activeZone.wetMaterials) {
+        m.roughness = THREE.MathUtils.damp(m.roughness, targetRough, 3.5, delta);
+        m.metalness = THREE.MathUtils.damp(m.metalness, targetMetal, 3.5, delta);
+      }
+
+      for (const l of this.activeZone.lanterns) {
+        l.pivot.rotation.z = Math.sin(elapsed * 1.6 + l.phase) * (isRain || isAsh ? 0.085 : 0.04);
+        const colHex = isSpirit ? l.spiritColor : l.baseColor;
+        l.glowMat.color.setHex(colHex);
+        l.glowMat.emissive.setHex(colHex);
+        l.glowMat.emissiveIntensity = isSpirit ? 1.85 : isRain || isAsh ? 1.45 : 0.95;
+        if (l.light) {
+          l.light.color.setHex(colHex);
+          l.light.intensity = isSpirit ? 3.2 : isRain || isAsh ? 2.6 : 1.5;
+        }
+      }
+
+      if (this.activeZone.update) {
+        this.activeZone.update(elapsed, delta, isSpirit, isRain, this.snapshot.templeStage);
+      }
+    }
+
+    // Rain / Floating Ash Particle Motion
+    if (this.weatherPoints.visible) {
+      const posAttr = this.weatherPoints.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const arr = posAttr.array as Float32Array;
+      const centerX = this.playerGroup.position.x;
+      for (let i = 0; i < this.particleCount; i++) {
+        const idx = i * 3;
+        if (isAsh) {
+          // Slow swirling black ash embers
+          arr[idx] += Math.sin(elapsed * 1.4 + i) * delta * 0.65;
+          arr[idx + 1] -= delta * 1.65;
+        } else {
+          // Diagonal Jiangnan fine rain
+          arr[idx] -= delta * 1.4;
+          arr[idx + 1] -= delta * 12.5;
+        }
+        if (arr[idx + 1] < -0.5) {
+          arr[idx + 1] = 12.5 + Math.random() * 2;
+          arr[idx] = centerX + (Math.random() - 0.5) * 28;
+        }
+      }
+      posAttr.needsUpdate = true;
+    }
+  }
+
+  private afterDraw(cb: () => void) {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    const poll = () => {
+      if (this.disposed) {
+        if (sync) gl.deleteSync(sync);
+        return;
+      }
+      const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+      if (state === gl.UNSIGNALED) {
+        this.frameId = window.setTimeout(poll, 5);
+      } else {
+        if (sync) gl.deleteSync(sync);
+        this.frameId = window.setTimeout(cb, 80);
+      }
+    };
+    this.frameId = window.setTimeout(poll, 5);
+  }
+
+  private tick = () => {
+    if (this.disposed) return;
+    const delta = Math.min(0.06, this.clock.getDelta());
+    const elapsed = this.clock.getElapsedTime();
+
+    this.updatePlayerAndCat(delta, elapsed);
+    this.updateAtmosphere(delta, elapsed);
+    this.renderer.render(this.scene, this.camera);
+
+    if (this.isSoftwareGl) {
+      this.afterDraw(this.tick);
+    } else {
+      this.frameId = window.requestAnimationFrame(this.tick);
+    }
+  };
+
+  public dispose() {
+    this.disposed = true;
+    window.cancelAnimationFrame(this.frameId);
+    window.clearTimeout(this.frameId);
+
+    window.removeEventListener('resize', this.handleResize);
+    window.removeEventListener('keydown', this.handleKeyDown);
+    window.removeEventListener('keyup', this.handleKeyUp);
+    this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
+
+    audioSynth.setRainAmbience(false);
+    if (this.activeZone) this.activeZone.dispose();
+    this.linFrames.dispose();
+    this.catFrames.dispose();
+    this.contactShadowTex.dispose();
+    this.assetLoader.dispose();
+    this.weatherPoints.geometry.dispose();
+    this.weatherMat.dispose();
+    this.renderer.dispose();
+    if (this.renderer.domElement.parentNode === this.container) {
+      this.container.removeChild(this.renderer.domElement);
+    }
+  }
+}
