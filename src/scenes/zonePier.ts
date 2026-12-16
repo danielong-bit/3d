@@ -8,7 +8,6 @@ import {
   createTalismanDecalTexture,
   createWoodTexture,
 } from '../engine/proceduralTextures';
-import { createTownsfolkNpcSprites } from '../engine/pixelSprites';
 import {
   SharedArchMaterials,
   createForegroundPillar,
@@ -188,34 +187,7 @@ export function buildPierZone(ctx: ZoneBuildContext): ZoneSceneResult {
     spiritOnlyObjects.push(m);
   });
 
-  // Dual-State NPC: Boatman Lao Jiang (船夫老蒋)
-  const jiangPair = createTownsfolkNpcSprites('elder');
-  disposables.push(jiangPair);
-  const jiangSprite = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: jiangPair.surface, transparent: true, alphaTest: 0.1 })
-  );
-  jiangSprite.scale.set(1.24, 1.88, 1);
-  jiangSprite.position.set(2.4, 0.94, 0.0);
-  group.add(jiangSprite);
-
-  const jiangShadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.1, 0.55),
-    new THREE.MeshBasicMaterial({
-      map: ctx.contactShadowTex,
-      transparent: true,
-      depthWrite: false,
-      opacity: 0.65,
-    })
-  );
-  jiangShadow.rotation.x = -Math.PI / 2;
-  jiangShadow.position.set(2.4, 0.03, 0.0);
-  group.add(jiangShadow);
-
-  npcBillboards.push({
-    sprite: jiangSprite,
-    surfaceTex: jiangPair.surface,
-    spiritTex: jiangPair.spirit,
-  });
+  // Note: 3-state Boatman Lao Jiang NPC is spawned dynamically by TownEngine.
 
   // Weeping willows & foreground mooring bollards
   const w1 = createStylizedTree('willow', mats);

@@ -6,8 +6,11 @@ import { HotspotDefinition, SCENE_HOTSPOTS, evaluateHotspotGate } from '../data/
 import {
   createBlackCatSprites,
   createLinXiaozhanSprites,
+  createThreeStateNpcSprites,
+  ThreeStateNpcSprites,
   SpriteDirection,
 } from './pixelSprites';
+import { CORE_NPCS, NpcProfile, computeNpcStage } from '../data/npcs';
 import { createContactShadowTexture } from './proceduralTextures';
 import { LingfoAssetLoader } from './assetLoader';
 import { audioSynth } from './audioSynth';
@@ -21,6 +24,11 @@ import { buildMysteryHouseZone } from '../scenes/zoneMysteryHouse';
 import { buildPierZone } from '../scenes/zonePier';
 import { buildGraveyardZone } from '../scenes/zoneGraveyard';
 import { buildTempleZone } from '../scenes/zoneTemple';
+import {
+  buildMahaviraHallZone,
+  MahaviraBossVisualState,
+  MahaviraZoneResult,
+} from '../scenes/zoneMahaviraHall';
 
 export interface EngineSnapshot {
   zoneId: ZoneId;
@@ -29,10 +37,13 @@ export interface EngineSnapshot {
   isSpiritVision: boolean;
   isPaused: boolean;
   currentAct: number;
+  bloodSeals: number;
   templeStage: number;
   inventoryIds: string[];
   schoolIronGateUnlocked: boolean;
   templeCenserLit: boolean;
+  oilLampRangeBonus: number;
+  lampBoostActive: boolean;
 }
 
 export interface EngineCallbacks {
@@ -111,10 +122,30 @@ export class TownEngine {
 
   // Active Zone
   private activeZone: ZoneSceneResult | null = null;
+  private mahaviraZone: MahaviraZoneResult | null = null;
   private activeHotspots: HotspotDefinition[] = [];
   private activePortals: WalkPortal[] = [];
   private nearestHotspot: HotspotDefinition | null = null;
   private nearestPortal: WalkPortal | null = null;
+
+  // Dynamic 3-State Core NPCs & 10 Glowing Warmth Firefly Props for Active Zone
+  private dynamicOverlayGroup: THREE.Group | null = null;
+  private dynamicNpcs: {
+    profile: NpcProfile;
+    sprite: THREE.Sprite;
+    textures: ThreeStateNpcSprites;
+    baseY: number;
+    baseX: number;
+  }[] = [];
+  private warmthMotes: {
+    mesh: THREE.Mesh;
+    centerX: number;
+    centerY: number;
+    centerZ: number;
+    phase: number;
+    radius: number;
+  }[] = [];
+  private dynamicDisposables: { dispose: () => void }[] = [];
 
   // Input & Snapshot
   private keys = new Set<string>();
@@ -281,6 +312,10 @@ export class TownEngine {
     const zoneChanged = next.zoneId !== this.snapshot.zoneId;
     const visionChanged = next.isSpiritVision !== this.snapshot.isSpiritVision;
     const weatherChanged = next.weather !== this.snapshot.weather;
+    const stageStateChanged =
+      visionChanged ||
+      next.bloodSeals !== this.snapshot.bloodSeals ||
+      next.currentAct !== this.snapshot.currentAct;
 
     this.snapshot = { ...next };
 
@@ -290,8 +325,10 @@ export class TownEngine {
         this.callbacks.onConsumePendingSpawn();
       }
     }
-    if (visionChanged) {
+    if (stageStateChanged) {
       this.applySpiritObjectsVisibility(next.isSpiritVision);
+    }
+    if (visionChanged) {
       audioSynth.playSpiritToggle(next.isSpiritVision);
     }
     if (weatherChanged) {
@@ -320,6 +357,23 @@ export class TownEngine {
     }
   }
 
+  public getPlayerPosition(): { x: number; z: number } {
+    return {
+      x: this.playerGroup.position.x,
+      z: this.playerGroup.position.z,
+    };
+  }
+
+  public syncMahaviraBoss(visual: MahaviraBossVisualState) {
+    if (!this.mahaviraZone) return;
+    this.mahaviraZone.syncBossVisuals(
+      visual,
+      this.playerGroup.position.x,
+      this.playerGroup.position.z,
+      this.oilLampLight.intensity > 0.5
+    );
+  }
+
   private loadZone(zoneId: ZoneId, customSpawn: { x: number; z: number } | null) {
     if (this.activeZone) {
       this.scene.remove(this.activeZone.group);
@@ -334,6 +388,7 @@ export class TownEngine {
       contactShadowTex: this.contactShadowTex,
     };
 
+    this.mahaviraZone = null;
     switch (zoneId) {
       case 'zone_9_archway':
         this.activeZone = buildArchwayZone(buildCtx);
@@ -359,6 +414,12 @@ export class TownEngine {
       case 'zone_2_temple':
         this.activeZone = buildTempleZone(buildCtx);
         break;
+      case 'zone_2_mahavira_hall': {
+        const hall = buildMahaviraHallZone(buildCtx);
+        this.mahaviraZone = hall;
+        this.activeZone = hall;
+        break;
+      }
       case 'zone_1_street':
       default:
         this.activeZone = buildStreetZone(buildCtx);
@@ -368,6 +429,9 @@ export class TownEngine {
     this.scene.add(this.activeZone.group);
     this.activeHotspots = SCENE_HOTSPOTS.filter((h) => h.zoneId === zoneId);
     this.activePortals = ZONE_BY_ID[zoneId]?.portals ?? [];
+
+    // Populate 3-state pixel NPCs & glowing warmth memory props for this zone
+    this.populateDynamicZoneProps(zoneId);
 
     const spawn = customSpawn ?? ZONE_BY_ID[zoneId]?.spawn ?? { x: 0, z: 1.5 };
     const clampedX = THREE.MathUtils.clamp(
@@ -398,6 +462,109 @@ export class TownEngine {
     this.callbacks.onNearbyPortalChange(null);
   }
 
+  private clearDynamicZoneProps() {
+    if (this.dynamicOverlayGroup) {
+      this.scene.remove(this.dynamicOverlayGroup);
+      this.dynamicOverlayGroup = null;
+    }
+    this.dynamicNpcs.forEach((n) => n.textures.dispose());
+    this.dynamicNpcs = [];
+    this.warmthMotes = [];
+    this.dynamicDisposables.forEach((d) => d.dispose());
+    this.dynamicDisposables = [];
+  }
+
+  private populateDynamicZoneProps(zoneId: ZoneId) {
+    this.clearDynamicZoneProps();
+    if (!this.activeZone) return;
+
+    const overlay = new THREE.Group();
+    this.dynamicOverlayGroup = overlay;
+
+    // 1. Spawn all 3-state pixel NPCs assigned to this zone
+    const zoneNpcs = CORE_NPCS.filter((n) => n.zoneId === zoneId);
+    const shadowGeo = new THREE.PlaneGeometry(1.15, 0.56);
+    const shadowMat = new THREE.MeshBasicMaterial({
+      map: this.contactShadowTex,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.65,
+    });
+    this.dynamicDisposables.push(shadowGeo, shadowMat);
+
+    zoneNpcs.forEach((profile) => {
+      const textures = createThreeStateNpcSprites(profile.spriteArchetype);
+      const gy = this.activeZone!.getGroundHeight(profile.x, profile.z);
+      const spriteMat = new THREE.SpriteMaterial({
+        map: textures.stage0,
+        transparent: true,
+        alphaTest: 0.1,
+      });
+      this.dynamicDisposables.push(spriteMat);
+
+      const sprite = new THREE.Sprite(spriteMat);
+      const scaleW = profile.spriteArchetype === 'school_pair' ? 1.52 : 1.26;
+      sprite.scale.set(scaleW, 1.9, 1);
+      sprite.position.set(profile.x, gy + 0.95, profile.z);
+      overlay.add(sprite);
+
+      const shadow = new THREE.Mesh(shadowGeo, shadowMat);
+      shadow.rotation.x = -Math.PI / 2;
+      shadow.position.set(profile.x, gy + 0.03, profile.z);
+      overlay.add(shadow);
+
+      this.dynamicNpcs.push({
+        profile,
+        sprite,
+        textures,
+        baseY: gy + 0.95,
+        baseX: profile.x,
+      });
+    });
+
+    // 2. Spawn glowing Warmth Memory props (warm-gold & blue-white firefly glow)
+    const warmthSpots = this.activeHotspots.filter((h) => h.kind === 'warmth');
+    const pedestalGeo = new THREE.BoxGeometry(0.46, 0.34, 0.36);
+    const pedestalMat = new THREE.MeshStandardMaterial({
+      color: 0x4b3a2b,
+      roughness: 0.85,
+      emissive: 0x5c3e1b,
+      emissiveIntensity: 0.35,
+    });
+    const moteGeo = new THREE.SphereGeometry(0.055, 6, 6);
+    const goldMoteMat = new THREE.MeshBasicMaterial({ color: 0xffdf8e });
+    const paleMoteMat = new THREE.MeshBasicMaterial({ color: 0xc9f2f0 });
+    this.dynamicDisposables.push(pedestalGeo, pedestalMat, moteGeo, goldMoteMat, paleMoteMat);
+
+    warmthSpots.forEach((spot, sIdx) => {
+      const gy = this.activeZone!.getGroundHeight(spot.x, spot.z);
+
+      // Subtle grounded folklore relic pedestal
+      const prop = new THREE.Mesh(pedestalGeo, pedestalMat);
+      prop.position.set(spot.x, gy + 0.17, spot.z);
+      prop.rotation.y = 0.25 + sIdx * 0.4;
+      overlay.add(prop);
+
+      // 3 gently orbiting warm-gold / cyan-white firefly motes
+      for (let m = 0; m < 3; m++) {
+        const mesh = new THREE.Mesh(moteGeo, m === 2 ? paleMoteMat : goldMoteMat);
+        const cy = gy + 0.62 + m * 0.28;
+        mesh.position.set(spot.x, cy, spot.z);
+        overlay.add(mesh);
+        this.warmthMotes.push({
+          mesh,
+          centerX: spot.x,
+          centerY: cy,
+          centerZ: spot.z,
+          phase: sIdx * 1.7 + m * 2.1,
+          radius: 0.26 + m * 0.08,
+        });
+      }
+    });
+
+    this.scene.add(overlay);
+  }
+
   private applySpiritObjectsVisibility(isSpirit: boolean) {
     if (!this.activeZone) return;
     this.activeZone.spiritOnlyObjects.forEach((obj) => {
@@ -406,6 +573,22 @@ export class TownEngine {
     this.activeZone.npcBillboards.forEach((npc) => {
       (npc.sprite.material as THREE.SpriteMaterial).map = isSpirit ? npc.spiritTex : npc.surfaceTex;
       (npc.sprite.material as THREE.SpriteMaterial).needsUpdate = true;
+    });
+
+    // Update all 3-state core NPC sprites dynamically
+    this.dynamicNpcs.forEach((npc) => {
+      const stage = computeNpcStage(npc.profile, {
+        isSpiritVision: isSpirit,
+        bloodSeals: this.snapshot.bloodSeals,
+        currentAct: this.snapshot.currentAct,
+      });
+      const tex =
+        stage === 2 ? npc.textures.stage2 : stage === 1 ? npc.textures.stage1 : npc.textures.stage0;
+      const mat = npc.sprite.material as THREE.SpriteMaterial;
+      if (mat.map !== tex) {
+        mat.map = tex;
+        mat.needsUpdate = true;
+      }
     });
   }
 
@@ -535,7 +718,16 @@ export class TownEngine {
       : this.snapshot.weather !== 'sunny'
         ? 4.3
         : 2.5;
-    this.oilLampLight.intensity = baseLampIntensity + flicker;
+    const boostMult = this.snapshot.lampBoostActive ? 1.55 : 1.0;
+    this.oilLampLight.intensity = baseLampIntensity * boostMult + flicker;
+    const targetLampDist =
+      9.0 + this.snapshot.oilLampRangeBonus + (this.snapshot.lampBoostActive ? 7.5 : 0);
+    this.oilLampLight.distance = THREE.MathUtils.damp(
+      this.oilLampLight.distance,
+      targetLampDist,
+      5,
+      delta
+    );
 
     // ====== Proximity Hotspot & Black Cat Sensing ======
     let closest: HotspotDefinition | null = null;
@@ -554,10 +746,12 @@ export class TownEngine {
           inventoryIds: this.snapshot.inventoryIds,
           schoolIronGateUnlocked: this.snapshot.schoolIronGateUnlocked,
           templeCenserLit: this.snapshot.templeCenserLit,
+          bloodSeals: this.snapshot.bloodSeals,
         });
         if (
           status === 'SURFACE_LOCKED' ||
           h.kind === 'puzzle_gate' ||
+          h.kind === 'boss_altar' ||
           h.id === 'street_vending_machine'
         ) {
           nearAnomaly = true;
@@ -571,6 +765,9 @@ export class TownEngine {
     }
 
     if (closest?.id !== this.nearestHotspot?.id || nearAnomaly !== this.catAlert) {
+      if (nearAnomaly && !this.catAlert) {
+        audioSynth.playCatGrowl();
+      }
       this.nearestHotspot = closest;
       this.catAlert = nearAnomaly;
       this.callbacks.onNearbyHotspotChange(closest, nearAnomaly);
@@ -750,6 +947,31 @@ export class TownEngine {
       }
     }
 
+    // Animate glowing warmth firefly motes & 3-state NPC idle breathing / eldritch tremble
+    for (const mote of this.warmthMotes) {
+      const angle = elapsed * 1.45 + mote.phase;
+      mote.mesh.position.set(
+        mote.centerX + Math.cos(angle) * mote.radius,
+        mote.centerY + Math.sin(elapsed * 2.1 + mote.phase) * 0.14,
+        mote.centerZ + Math.sin(angle) * mote.radius
+      );
+    }
+
+    for (const npc of this.dynamicNpcs) {
+      const stage = computeNpcStage(npc.profile, {
+        isSpiritVision: isSpirit,
+        bloodSeals: this.snapshot.bloodSeals,
+        currentAct: this.snapshot.currentAct,
+      });
+      if (stage === 2) {
+        npc.sprite.position.y = npc.baseY + Math.sin(elapsed * 4.5 + npc.baseX) * 0.05;
+        npc.sprite.position.x = npc.baseX + Math.sin(elapsed * 21 + npc.baseX) * 0.018;
+      } else {
+        npc.sprite.position.y = npc.baseY + Math.sin(elapsed * 1.8 + npc.baseX) * 0.025;
+        npc.sprite.position.x = npc.baseX;
+      }
+    }
+
     // Rain / Floating Ash Particle Motion
     if (this.weatherPoints.visible) {
       const posAttr = this.weatherPoints.geometry.getAttribute('position') as THREE.BufferAttribute;
@@ -822,6 +1044,7 @@ export class TownEngine {
     this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
 
     audioSynth.setRainAmbience(false);
+    this.clearDynamicZoneProps();
     if (this.activeZone) this.activeZone.dispose();
     this.linFrames.dispose();
     this.catFrames.dispose();

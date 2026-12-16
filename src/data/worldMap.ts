@@ -7,7 +7,8 @@ export type ZoneId =
   | 'zone_4_mystery_house'
   | 'zone_7_pier'
   | 'zone_8_graveyard'
-  | 'zone_2_temple';
+  | 'zone_2_temple'
+  | 'zone_2_mahavira_hall';
 
 export interface WalkPortal {
   id: string;
@@ -431,7 +432,36 @@ export const WORLD_ZONES: ZoneConfig[] = [
   },
 ];
 
-export const ZONE_BY_ID: Record<ZoneId, ZoneConfig> = WORLD_ZONES.reduce(
+export const MAHAVIRA_HALL_ZONE: ZoneConfig = {
+  id: 'zone_2_mahavira_hall',
+  codeNumber: '殿',
+  name: '大雄宝殿 · 极乐莲台',
+  shortName: '大雄宝殿',
+  compass: '古刹正殿内部',
+  subtitle: '朱红殿柱 · 摇曳经幡 · 异变蒲团 · 千手肉佛莲台',
+  description:
+    '密宗古刹最深处的宏伟大雄宝殿。高耸朱红殿柱间经幡无风自摇，穹顶洒落压迫感十足的香火光柱，深处巨型金佛莲台之后藏着整座灵佛镇百年执念的真核。',
+  mapX: 600,
+  mapY: 112,
+  has3DScene: true,
+  discoveredByDefault: false,
+  hiddenUntilUnlocked: true,
+  spawn: { x: 0.0, z: 4.8 },
+  connections: ['zone_2_temple'],
+  portals: [
+    {
+      id: 'portal_mahavira_exit',
+      label: '↓ 退回 ② 古寺内院',
+      x: 0.0,
+      z: 6.2,
+      radius: 1.9,
+      targetZone: 'zone_2_temple',
+      targetSpawn: { x: 0.0, z: -3.2 },
+    },
+  ],
+};
+
+export const ZONE_BY_ID: Record<ZoneId, ZoneConfig> = [...WORLD_ZONES, MAHAVIRA_HALL_ZONE].reduce(
   (acc, zone) => {
     acc[zone.id] = zone;
     return acc;

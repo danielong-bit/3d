@@ -368,3 +368,281 @@ export function loadExternalPixelTexture(url: string): Promise<THREE.Texture> {
     );
   });
 }
+
+export type CoreNpcArchetype =
+  | 'noodle_chef'
+  | 'watchman'
+  | 'doctor'
+  | 'paper_boss'
+  | 'school_pair'
+  | 'boatman'
+  | 'monk';
+
+export interface ThreeStateNpcSprites {
+  stage0: THREE.CanvasTexture;
+  stage1: THREE.CanvasTexture;
+  stage2: THREE.CanvasTexture;
+  dispose: () => void;
+}
+
+/**
+ * Generates crisp 32x48 NearestFilter pixel sprites for all 7 core NPCs across 3 states:
+ * - stage 0: Republic-era normal townsfolk
+ * - stage 1: Pale corpse-grey face, deep dark eye circles, drained aura
+ * - stage 2: Distinct Chinese Cthulhu-folklore eldritch mutation
+ */
+export function createThreeStateNpcSprites(archetype: CoreNpcArchetype): ThreeStateNpcSprites {
+  const drawStage = (stage: 0 | 1 | 2): THREE.CanvasTexture => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 32;
+    canvas.height = 48;
+    const ctx = canvas.getContext('2d')!;
+    ctx.imageSmoothingEnabled = false;
+
+    const outline = '#110d0f';
+
+    // Stage 2: Distinct Forbidden Eldritch Forms
+    if (stage === 2) {
+      if (archetype === 'noodle_chef') {
+        // 肉身鼎釜融合体 (Iron cauldron fused torso with boiling crimson-ash steam)
+        px(ctx, 10, 41, 4, 5, outline);
+        px(ctx, 18, 41, 4, 5, outline);
+        // Huge black iron cauldron torso
+        px(ctx, 5, 19, 22, 22, outline);
+        px(ctx, 6, 20, 20, 20, '#27262d');
+        px(ctx, 8, 22, 16, 15, '#3b3944');
+        // Boiling crimson/ash broth rim
+        px(ctx, 7, 18, 18, 3, '#a8342d');
+        px(ctx, 10, 14, 3, 4, '#d9cfc5');
+        px(ctx, 18, 12, 3, 6, '#b8a9a0');
+        // Sunken head emerging from cauldron rim
+        px(ctx, 11, 6, 10, 11, outline);
+        px(ctx, 12, 7, 8, 9, '#b8bdc4');
+        px(ctx, 13, 10, 2, 3, '#1c1218');
+        px(ctx, 17, 10, 2, 3, '#1c1218');
+        px(ctx, 14, 14, 4, 2, '#822020');
+      } else if (archetype === 'watchman') {
+        // 鸣锣铜钟裂口怪 (Cracked bronze giant bell head + skeletal arms striking gong)
+        px(ctx, 11, 39, 3, 7, '#5a5552');
+        px(ctx, 18, 39, 3, 7, '#5a5552');
+        // Gaunt dark body + hanging bronze gong
+        px(ctx, 10, 21, 12, 19, outline);
+        px(ctx, 11, 22, 10, 17, '#2c2930');
+        px(ctx, 12, 26, 8, 8, '#a67f3b');
+        px(ctx, 14, 28, 4, 4, '#d9b364');
+        // Skeletal striking arms
+        px(ctx, 4, 23, 6, 2, '#d4cdc0');
+        px(ctx, 22, 23, 6, 2, '#d4cdc0');
+        // Huge cracked bronze bell head
+        px(ctx, 7, 4, 18, 17, outline);
+        px(ctx, 8, 5, 16, 15, '#596b57');
+        px(ctx, 10, 6, 12, 12, '#7c9170');
+        // Jagged red fissure mouth across bell
+        px(ctx, 9, 13, 14, 3, '#7a191c');
+        px(ctx, 11, 14, 2, 2, '#f0e6d8');
+        px(ctx, 15, 14, 2, 2, '#f0e6d8');
+        px(ctx, 19, 14, 2, 2, '#f0e6d8');
+      } else if (archetype === 'doctor') {
+        // 百草药屉缝合畸变态 (Stitched apothecary cabinet drawers torso)
+        px(ctx, 11, 40, 4, 6, outline);
+        px(ctx, 17, 40, 4, 6, outline);
+        px(ctx, 6, 17, 20, 24, outline);
+        px(ctx, 7, 18, 18, 22, '#3d281f');
+        // 3x3 apothecary drawer grid with brass rings & dripping herbs/hair
+        for (let r = 0; r < 3; r++) {
+          for (let c = 0; c < 3; c++) {
+            const dx = 8 + c * 6;
+            const dy = 19 + r * 7;
+            px(ctx, dx, dy, 5, 6, '#593b2d');
+            px(ctx, dx + 2, dy + 2, 1, 2, '#d6b06a');
+          }
+        }
+        px(ctx, 14, 24, 2, 12, '#141016'); // leaking dark hair
+        px(ctx, 21, 29, 4, 8, '#7a2525'); // cinnabar seep
+        px(ctx, 11, 5, 10, 12, outline);
+        px(ctx, 12, 6, 8, 10, '#c0c4c7');
+        px(ctx, 13, 9, 2, 3, '#22151e');
+        px(ctx, 17, 9, 2, 3, '#22151e');
+      } else if (archetype === 'paper_boss') {
+        // 纸肉倒错体 (Bamboo splints propping pale skin + blood-paper shrine emerging from neck)
+        px(ctx, 11, 40, 3, 6, '#c7b388'); // bamboo stilts
+        px(ctx, 18, 40, 3, 6, '#c7b388');
+        px(ctx, 8, 19, 16, 21, outline);
+        px(ctx, 9, 20, 14, 19, '#e0d9cf'); // paper-thin pale robe
+        // Exposed bamboo ribs
+        px(ctx, 10, 23, 12, 1, '#b89452');
+        px(ctx, 10, 28, 12, 1, '#b89452');
+        px(ctx, 10, 33, 12, 1, '#b89452');
+        // Red paper shrine atop split neck
+        px(ctx, 8, 3, 16, 15, outline);
+        px(ctx, 9, 4, 14, 13, '#962222');
+        px(ctx, 11, 6, 10, 10, '#240b0d');
+        px(ctx, 14, 8, 4, 7, '#f0d8a8'); // tiny golden paper idol
+        px(ctx, 7, 17, 18, 2, '#d9483b');
+      } else if (archetype === 'school_pair') {
+        // 血肉连理畸变体 (Teacher + Student fused with wooden desk & chalkboard)
+        px(ctx, 4, 18, 24, 24, outline);
+        px(ctx, 5, 19, 22, 14, '#24382c'); // cracked chalkboard torso
+        px(ctx, 7, 21, 18, 10, '#1a2b22');
+        px(ctx, 10, 23, 12, 2, '#b53a34'); // crimson chalk scrawl
+        px(ctx, 6, 33, 20, 9, '#5c3c24'); // fused wooden desk
+        // Twin pale heads tilted toward each other
+        px(ctx, 7, 7, 9, 11, outline);
+        px(ctx, 8, 8, 7, 9, '#c6cbd0');
+        px(ctx, 9, 11, 2, 2, '#1a121a');
+        px(ctx, 12, 11, 2, 2, '#1a121a');
+        px(ctx, 16, 10, 8, 9, outline);
+        px(ctx, 17, 11, 6, 7, '#c6cbd0');
+        px(ctx, 18, 13, 1, 2, '#1a121a');
+        px(ctx, 21, 13, 1, 2, '#1a121a');
+      } else if (archetype === 'boatman') {
+        // 水雾藤壶触手化摆渡体 (Barnacle-encrusted raincoat & dark mist tentacles)
+        // Writhing mist tentacles base
+        px(ctx, 5, 36, 4, 10, '#18242a');
+        px(ctx, 11, 38, 4, 9, '#23353d');
+        px(ctx, 17, 37, 4, 10, '#18242a');
+        px(ctx, 23, 35, 4, 10, '#23353d');
+        // Raincoat + pale barnacle clusters
+        px(ctx, 7, 17, 18, 21, outline);
+        px(ctx, 8, 18, 16, 19, '#2b3b3d');
+        px(ctx, 10, 21, 3, 3, '#c8d1cc');
+        px(ctx, 17, 24, 4, 3, '#c8d1cc');
+        px(ctx, 12, 29, 3, 3, '#98a6a0');
+        // Fused bamboo pole through arm
+        px(ctx, 26, 4, 2, 42, '#7d6945');
+        // Conical bamboo hat + dark eye void
+        px(ctx, 6, 8, 20, 5, '#594b34');
+        px(ctx, 10, 5, 12, 4, '#705e42');
+        px(ctx, 11, 13, 10, 5, '#131b1f');
+        px(ctx, 13, 14, 2, 2, '#9ee0d2');
+        px(ctx, 17, 14, 2, 2, '#9ee0d2');
+      } else {
+        // 肉身骨塔佛龛 · 智净法师 (White bone pagoda head + golden halo of praying hands)
+        px(ctx, 11, 41, 4, 5, outline);
+        px(ctx, 17, 41, 4, 5, outline);
+        // Many fine praying palms halo behind robe
+        for (let a = 0; a < 6; a++) {
+          px(ctx, 3, 15 + a * 3, 5, 2, '#e2d7c5');
+          px(ctx, 24, 15 + a * 3, 5, 2, '#e2d7c5');
+        }
+        // Ochre monk kasaya robe
+        px(ctx, 9, 19, 14, 22, outline);
+        px(ctx, 10, 20, 12, 20, '#785124');
+        px(ctx, 10, 20, 6, 18, '#a67432');
+        px(ctx, 14, 24, 4, 5, '#e8d7b5'); // praying palms in front
+        // White bone pagoda head (3 tiers)
+        px(ctx, 9, 13, 14, 6, '#e8e2d5');
+        px(ctx, 11, 8, 10, 5, '#f2ece0');
+        px(ctx, 13, 4, 6, 4, '#ffffff');
+        px(ctx, 15, 2, 2, 2, '#e6b85c'); // golden finial
+        // Calm warm glowing eyes on lowest tier
+        px(ctx, 13, 15, 2, 2, '#f0c05a');
+        px(ctx, 17, 15, 2, 2, '#f0c05a');
+      }
+      return makePixelTexture(canvas);
+    }
+
+    // Stage 0 (Surface Normal) & Stage 1 (Pale Yang-Drained)
+    const drained = stage === 1;
+    const skin = drained ? '#c4c8cc' : '#ecc9a9';
+
+    let robe = '#4d463c';
+    let accent = '#a68652';
+    let hatColor: string | null = null;
+
+    if (archetype === 'noodle_chef') {
+      robe = drained ? '#3a3e47' : '#2d4663';
+      accent = drained ? '#7d2a2a' : '#d9cfc0'; // apron
+    } else if (archetype === 'watchman') {
+      robe = drained ? '#32343b' : '#29303b';
+      accent = drained ? '#8c312b' : '#c99b44'; // bronze gong
+      hatColor = '#1c1b22';
+    } else if (archetype === 'doctor') {
+      robe = drained ? '#404248' : '#5e4b38';
+      accent = drained ? '#6e2828' : '#b89b6d';
+      hatColor = '#211d24';
+    } else if (archetype === 'paper_boss') {
+      robe = drained ? '#333640' : '#22314f';
+      accent = drained ? '#9e2b2b' : '#cfc6b8';
+    } else if (archetype === 'school_pair') {
+      robe = drained ? '#3b3e47' : '#3d4c5c';
+      accent = drained ? '#7c2b2b' : '#cfc5b4';
+    } else if (archetype === 'boatman') {
+      robe = drained ? '#353d3e' : '#5e5038'; // straw raincoat
+      accent = '#7d6b47';
+      hatColor = '#7d6640';
+    } else if (archetype === 'monk') {
+      robe = drained ? '#5e4b30' : '#8f5e24'; // ochre kasaya
+      accent = '#c79546';
+    }
+
+    // Feet
+    px(ctx, 11, 41, 4, 5, outline);
+    px(ctx, 17, 41, 4, 5, outline);
+
+    // Body
+    px(ctx, 9, 18, 14, 24, outline);
+    px(ctx, 10, 19, 12, 22, robe);
+    px(ctx, 13, 21, 6, 17, accent);
+
+    // Special props per archetype
+    if (archetype === 'watchman') {
+      px(ctx, 22, 25, 6, 6, drained ? '#6e322c' : '#d6aa50'); // gong
+    } else if (archetype === 'boatman') {
+      px(ctx, 25, 8, 2, 38, '#7a6544'); // bamboo pole
+    } else if (archetype === 'monk') {
+      // Prayer beads
+      px(ctx, 13, 26, 6, 2, '#3d2515');
+    } else if (archetype === 'school_pair') {
+      // Draw smaller student silhouette beside teacher
+      px(ctx, 21, 24, 9, 18, outline);
+      px(ctx, 22, 25, 7, 16, drained ? '#383d46' : '#324869');
+      px(ctx, 22, 16, 7, 8, outline);
+      px(ctx, 23, 17, 5, 6, skin);
+      px(ctx, 24, 19, 1, 2, '#1c151b');
+      px(ctx, 26, 19, 1, 2, '#1c151b');
+    }
+
+    // Head
+    px(ctx, 10, 6, 12, 12, outline);
+    px(ctx, 11, 7, 10, 10, skin);
+
+    if (archetype === 'boatman') {
+      px(ctx, 6, 5, 20, 4, hatColor ?? '#7d6640');
+      px(ctx, 10, 3, 12, 3, '#967c50');
+    } else if (archetype !== 'monk') {
+      px(ctx, 10, 5, 12, 4, hatColor ?? (archetype === 'paper_boss' ? '#b5b2ab' : '#201e24'));
+    }
+
+    if (drained) {
+      // Heavy dark eye circles & hollow pale stare
+      px(ctx, 12, 11, 3, 3, '#2b202e');
+      px(ctx, 17, 11, 3, 3, '#2b202e');
+      px(ctx, 13, 12, 1, 1, '#e8e4dc');
+      px(ctx, 18, 12, 1, 1, '#e8e4dc');
+      px(ctx, 14, 15, 4, 1, '#6e2326');
+    } else {
+      px(ctx, 13, 12, 2, 1, '#1a1518');
+      px(ctx, 17, 12, 2, 1, '#1a1518');
+      px(ctx, 14, 15, 4, 1, '#b57b65');
+    }
+
+    return makePixelTexture(canvas);
+  };
+
+  const stage0 = drawStage(0);
+  const stage1 = drawStage(1);
+  const stage2 = drawStage(2);
+
+  return {
+    stage0,
+    stage1,
+    stage2,
+    dispose: () => {
+      stage0.dispose();
+      stage1.dispose();
+      stage2.dispose();
+    },
+  };
+}
+

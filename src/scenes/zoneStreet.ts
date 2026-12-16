@@ -9,7 +9,6 @@ import {
   createTalismanDecalTexture,
   createWoodTexture,
 } from '../engine/proceduralTextures';
-import { createTownsfolkNpcSprites } from '../engine/pixelSprites';
 import {
   SharedArchMaterials,
   createForegroundPillar,
@@ -363,39 +362,7 @@ export function buildStreetZone(ctx: ZoneBuildContext): ZoneSceneResult {
   fgBeam.position.set(1.2, 5.5, 5.15);
   group.add(fgBeam);
 
-  // ====== Dual-State Townsfolk NPC: 百草堂药铺伙计 ======
-  const herbalistPair = createTownsfolkNpcSprites('herbalist');
-  disposables.push(herbalistPair);
-
-  const npcMat = new THREE.SpriteMaterial({
-    map: herbalistPair.surface,
-    transparent: true,
-    alphaTest: 0.1,
-  });
-  const npcSprite = new THREE.Sprite(npcMat);
-  npcSprite.scale.set(1.25, 1.88, 1);
-  npcSprite.position.set(-6.8, 0.94, -1.7);
-  group.add(npcSprite);
-
-  // Contact shadow under NPC
-  const npcShadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.1, 0.55),
-    new THREE.MeshBasicMaterial({
-      map: ctx.contactShadowTex,
-      transparent: true,
-      depthWrite: false,
-      opacity: 0.65,
-    })
-  );
-  npcShadow.rotation.x = -Math.PI / 2;
-  npcShadow.position.set(-6.8, 0.02, -1.7);
-  group.add(npcShadow);
-
-  npcBillboards.push({
-    sprite: npcSprite,
-    surfaceTex: herbalistPair.surface,
-    spiritTex: herbalistPair.spirit,
-  });
+  // Note: Street 3-state NPCs (孙大夫, 赵师傅, 老耿) are spawned dynamically by TownEngine.
 
   // Gently animate hotspot markers
   const markers = [steleMarker, chalkMarker, alleyMarker, gateMarker];

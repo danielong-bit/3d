@@ -1,15 +1,46 @@
 import React, { createContext, useContext, useReducer, useEffect, useCallback } from 'react';
 import { ZoneId, WORLD_ZONES } from '../data/worldMap';
 import { PaperBridePuzzleId } from '../data/questsAndGates';
+import { NpcFormStage } from '../data/assetRegistry';
+import { WARMTH_MEMORIES } from '../data/warmthMemories';
+import { CORE_NPCS } from '../data/npcs';
+import {
+  CONSUMABLE_CATALOG,
+  EQUIPMENT_CATALOG,
+  EQUIPMENT_LIST,
+  EquipSlotId,
+  EquippedMap,
+  INITIAL_EQUIPPED,
+  INITIAL_OWNED_EQUIPMENT,
+  computeCharacterStats,
+} from '../data/itemsAndEquipment';
+import {
+  EndingId,
+  GlobalMetaData,
+  clearProgressSave,
+  loadGlobalMeta,
+  loadProgressSave,
+  mergeRunIntoGlobalMeta,
+  recordUnlockedEnding,
+  saveProgressSave,
+  updateAudioPreferences,
+} from './saveManager';
 
 export type WeatherMode = 'sunny' | 'rain' | 'ash';
+export type EncyclopediaTab = 'scenes' | 'characters' | 'warmth' | 'endings';
+export type AppScreen = 'title' | 'prologue' | 'playing' | 'ending';
+export type BossPhase = 0 | 1 | 2 | 3 | 4; // 0: idle, 1: flesh anchors, 2: paper effigies, 3: sutra debate, 4: purified
 
 export type ActiveOverlay =
   | null
   | { type: 'map' }
-  | { type: 'codex' }
+  | { type: 'codex'; initialTab?: EncyclopediaTab }
+  | { type: 'inventory' }
+  | { type: 'equipment' }
   | { type: 'prologue' }
+  | { type: 'systemMenu' }
   | { type: 'warmth'; memoryId: string }
+  | { type: 'npcDialogue'; npcId: string; stage: NpcFormStage }
   | {
       type: 'paperBride';
       puzzleId: PaperBridePuzzleId;
@@ -32,6 +63,15 @@ export interface BloodSealCeremonyState {
 }
 
 export interface GameState {
+  /** Top-level game flow screen */
+  appScreen: AppScreen;
+  /** Ending triggered in Act 5 */
+  activeEnding: EndingId | null;
+  /** Permanent cross-playthrough meta archive (endings, codex, warmth, audio prefs) */
+  globalMeta: GlobalMetaData;
+  /** Timestamp of latest save */
+  lastSavedAt: number | null;
+
   currentAct: number; // 1..5
   bloodSeals: number; // 0..3
   templeStage: number; // 0: normal, 1: ash-covered, 2: blood-seeping & open
@@ -43,7 +83,24 @@ export interface GameState {
   maxYang: number;
   sanity: number;
   maxSanity: number;
+  /** Task & clue key items */
   inventoryIds: string[];
+  /** Consumable quantities keyed by consumable ID */
+  consumables: Record<string, number>;
+  /** 4 quickbar consumable slots (keyboard 1-4) */
+  quickConsumableSlots: (string | null)[];
+  /** Currencies displayed in bottom inventory bar */
+  coins: number;
+  hellNotes: number;
+  /** Equipment ownership & 7-slot paperdoll */
+  ownedEquipmentIds: string[];
+  equipped: EquippedMap;
+  /** Temporary Lamp Oil boost expiration timestamp (Date.now()) */
+  lampBoostUntil: number;
+  /** Tracked seen forms per NPC ID for the Character Encyclopedia */
+  seenNpcStages: Record<string, number[]>;
+  /** Dialogue choice IDs already claimed so gifts don't duplicate infinitely */
+  claimedChoiceKeys: string[];
   selectedSlot: number; // 0..4
   collectedWarmthIds: string[];
   discoveredZones: ZoneId[];
@@ -52,46 +109,121 @@ export interface GameState {
   schoolIronGateUnlocked: boolean;
   templeCenserLit: boolean;
   solvedPuzzles: string[];
+  /** Act 5 Mahavira Hall Boss state */
+  bossPhase: BossPhase;
+  bossDefeated: boolean;
+
   activeOverlay: ActiveOverlay;
   dialogue: DialogueState | null;
   ceremony: BloodSealCeremonyState | null;
   toast: string | null;
+  masterVolume: number;
   isMuted: boolean;
   debugPanelOpen: boolean;
 }
 
-const STORAGE_KEY = 'mingdengzhuan_lingfo_save_v2';
+const INITIAL_STATS = computeCharacterStats(INITIAL_EQUIPPED);
 
-export const INITIAL_GAME_STATE: GameState = {
-  currentAct: 1,
-  bloodSeals: 0,
-  templeStage: 0,
-  isSpiritVision: false,
-  weather: 'sunny',
-  hp: 100,
-  maxHp: 100,
-  yang: 100,
-  maxYang: 100,
-  sanity: 92,
-  maxSanity: 100,
-  inventoryIds: ['item_oil_lamp'],
-  selectedSlot: 0,
-  collectedWarmthIds: [],
-  discoveredZones: WORLD_ZONES.filter((z) => z.discoveredByDefault).map((z) => z.id),
-  currentZone: 'zone_1_street',
-  pendingSpawn: null,
-  schoolIronGateUnlocked: false,
-  templeCenserLit: false,
-  solvedPuzzles: [],
-  activeOverlay: null,
-  dialogue: null,
-  ceremony: null,
-  toast: null,
-  isMuted: false,
-  debugPanelOpen: false,
-};
+function createFreshRunState(globalMeta: GlobalMetaData, appScreen: AppScreen): GameState {
+  return {
+    appScreen,
+    activeEnding: null,
+    globalMeta,
+    lastSavedAt: null,
+    currentAct: 1,
+    bloodSeals: 0,
+    templeStage: 0,
+    isSpiritVision: false,
+    weather: 'rain',
+    hp: INITIAL_STATS.maxHp,
+    maxHp: INITIAL_STATS.maxHp,
+    yang: INITIAL_STATS.maxYang,
+    maxYang: INITIAL_STATS.maxYang,
+    sanity: 92,
+    maxSanity: 100,
+    inventoryIds: ['item_oil_lamp'],
+    consumables: {
+      cons_cinnabar_talisman: 3,
+      cons_hemostatic: 2,
+      cons_incense_stub: 1,
+      cons_coarse_tea: 2,
+      cons_fire_striker: 2,
+      cons_paper_candle: 1,
+      cons_realgar_wine: 1,
+      cons_lamp_oil: 2,
+    },
+    quickConsumableSlots: ['cons_coarse_tea', 'cons_hemostatic', 'cons_lamp_oil', 'cons_realgar_wine'],
+    coins: 128,
+    hellNotes: 9,
+    ownedEquipmentIds: INITIAL_OWNED_EQUIPMENT,
+    equipped: INITIAL_EQUIPPED,
+    lampBoostUntil: 0,
+    seenNpcStages: {},
+    claimedChoiceKeys: [],
+    selectedSlot: 0,
+    collectedWarmthIds: [],
+    discoveredZones: WORLD_ZONES.filter((z) => z.discoveredByDefault).map((z) => z.id),
+    currentZone: 'zone_9_archway',
+    pendingSpawn: null,
+    schoolIronGateUnlocked: false,
+    templeCenserLit: false,
+    solvedPuzzles: [],
+    bossPhase: 0,
+    bossDefeated: false,
+    activeOverlay: null,
+    dialogue: null,
+    ceremony: null,
+    toast: null,
+    masterVolume: globalMeta.masterVolume,
+    isMuted: globalMeta.isMuted,
+    debugPanelOpen: false,
+  };
+}
+
+export const INITIAL_GAME_STATE: GameState = createFreshRunState(loadGlobalMeta(), 'title');
+
+function hydrateFromProgressSave(globalMeta: GlobalMetaData, appScreen: AppScreen): GameState {
+  const base = createFreshRunState(globalMeta, appScreen);
+  const parsed = loadProgressSave();
+  if (!parsed) return base;
+
+  const equipped: EquippedMap = {
+    ...INITIAL_EQUIPPED,
+    ...(parsed.equipped ?? {}),
+  };
+  const stats = computeCharacterStats(equipped);
+
+  return {
+    ...base,
+    ...parsed,
+    appScreen,
+    activeEnding: null,
+    globalMeta,
+    lastSavedAt: parsed.savedAt ?? null,
+    equipped,
+    maxHp: stats.maxHp,
+    maxYang: stats.maxYang,
+    hp: Math.min(parsed.hp ?? stats.maxHp, stats.maxHp),
+    yang: Math.min(parsed.yang ?? stats.maxYang, stats.maxYang),
+    bossPhase: 0,
+    activeOverlay: null,
+    dialogue: null,
+    ceremony: null,
+    toast: null,
+    pendingSpawn: null,
+    debugPanelOpen: false,
+    lampBoostUntil: 0,
+  };
+}
 
 type GameAction =
+  | { type: 'START_NEW_GAME' }
+  | { type: 'FINISH_PROLOGUE' }
+  | { type: 'CONTINUE_SAVED_GAME' }
+  | { type: 'RETURN_TO_TITLE' }
+  | { type: 'MANUAL_SAVE' }
+  | { type: 'MANUAL_LOAD' }
+  | { type: 'SET_MASTER_VOLUME'; volume: number }
   | { type: 'TOGGLE_SPIRIT_VISION'; force?: boolean }
   | { type: 'TOGGLE_WEATHER' }
   | { type: 'SET_WEATHER'; weather: WeatherMode }
@@ -102,6 +234,13 @@ type GameAction =
   | { type: 'SHOW_CEREMONY'; ceremony: BloodSealCeremonyState | null }
   | { type: 'COLLECT_WARMTH'; memoryId: string }
   | { type: 'ADD_ITEMS'; itemIds: string[]; toast?: string }
+  | { type: 'ADD_CONSUMABLE'; consumableId: string; count?: number; toast?: string }
+  | { type: 'USE_CONSUMABLE'; consumableId: string }
+  | { type: 'ASSIGN_QUICK_SLOT'; slotIndex: number; consumableId: string | null }
+  | { type: 'ADD_EQUIPMENT'; equipId: string; toast?: string }
+  | { type: 'EQUIP_ITEM'; slot: EquipSlotId; equipId: string | null }
+  | { type: 'RECORD_NPC_STAGE'; npcId: string; stage: NpcFormStage }
+  | { type: 'CLAIM_CHOICE'; choiceKey: string }
   | { type: 'UNLOCK_SCHOOL_IRON_GATE' }
   | { type: 'LIGHT_TEMPLE_CENSER' }
   | {
@@ -113,7 +252,11 @@ type GameAction =
       setWeather?: WeatherMode;
       ceremony?: BloodSealCeremonyState;
     }
+  | { type: 'SET_BOSS_PHASE'; phase: BossPhase }
+  | { type: 'COMPLETE_BOSS_SEAL3' }
+  | { type: 'TRIGGER_ENDING'; endingId: EndingId }
   | { type: 'SELECT_SLOT'; index: number }
+  | { type: 'ADJUST_HP'; delta: number; allowZero?: boolean }
   | { type: 'ADJUST_YANG'; delta: number }
   | { type: 'ADJUST_SANITY'; delta: number }
   | { type: 'SET_TOAST'; message: string | null }
@@ -122,44 +265,140 @@ type GameAction =
   | { type: 'DEBUG_JUMP_ACT'; act: number }
   | { type: 'DEBUG_REFILL_VITALS' }
   | { type: 'DEBUG_GRANT_ALL_ITEMS' }
+  | { type: 'DEBUG_UNLOCK_ALL_CODEX' }
+  | { type: 'DEBUG_ENTER_MAHAVIRA_HALL' }
   | { type: 'RESET_SAVE' };
 
-function loadPersistedState(): GameState {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return INITIAL_GAME_STATE;
-    const parsed = JSON.parse(raw) as Partial<GameState>;
-    return {
-      ...INITIAL_GAME_STATE,
-      ...parsed,
-      activeOverlay: null,
-      dialogue: null,
-      ceremony: null,
-      toast: null,
-      pendingSpawn: null,
-      debugPanelOpen: false,
-    };
-  } catch {
-    return INITIAL_GAME_STATE;
-  }
+function persistRunSnapshot(state: GameState): number | null {
+  const saved = saveProgressSave({
+    currentAct: state.currentAct,
+    bloodSeals: state.bloodSeals,
+    templeStage: state.templeStage,
+    weather: state.weather,
+    hp: Math.round(state.hp),
+    yang: Math.round(state.yang),
+    sanity: Math.round(state.sanity),
+    inventoryIds: state.inventoryIds,
+    consumables: state.consumables,
+    quickConsumableSlots: state.quickConsumableSlots,
+    coins: state.coins,
+    hellNotes: state.hellNotes,
+    ownedEquipmentIds: state.ownedEquipmentIds,
+    equipped: state.equipped,
+    seenNpcStages: state.seenNpcStages,
+    claimedChoiceKeys: state.claimedChoiceKeys,
+    collectedWarmthIds: state.collectedWarmthIds,
+    discoveredZones: state.discoveredZones,
+    currentZone: state.currentZone,
+    schoolIronGateUnlocked: state.schoolIronGateUnlocked,
+    templeCenserLit: state.templeCenserLit,
+    solvedPuzzles: state.solvedPuzzles,
+    bossDefeated: state.bossDefeated,
+  });
+  return saved?.savedAt ?? null;
+}
+
+function loadInitialState(): GameState {
+  const meta = loadGlobalMeta();
+  return hydrateFromProgressSave(meta, 'title');
 }
 
 function gameReducer(state: GameState, action: GameAction): GameState {
   switch (action.type) {
+    case 'START_NEW_GAME': {
+      clearProgressSave();
+      const meta = loadGlobalMeta();
+      const fresh = createFreshRunState(meta, 'prologue');
+      return {
+        ...fresh,
+        weather: 'rain',
+        currentZone: 'zone_9_archway',
+      };
+    }
+    case 'FINISH_PROLOGUE': {
+      const next: GameState = {
+        ...state,
+        appScreen: 'playing',
+        currentZone: 'zone_9_archway',
+        weather: 'rain',
+        isSpiritVision: false,
+        pendingSpawn: { x: -2.0, z: 1.5 },
+        toast: '已抵达 ⑨ 入镇牌坊：沿右侧青石道步行可进入 ① 主要大街，按 [Q] 可切换灵视。',
+      };
+      const savedAt = persistRunSnapshot(next);
+      return { ...next, lastSavedAt: savedAt };
+    }
+    case 'CONTINUE_SAVED_GAME': {
+      const meta = loadGlobalMeta();
+      const loaded = hydrateFromProgressSave(meta, 'playing');
+      return {
+        ...loaded,
+        toast: `已续写旧梦：第 ${loaded.currentAct} 幕 · 血封 ${loaded.bloodSeals}/3`,
+      };
+    }
+    case 'RETURN_TO_TITLE': {
+      const nextMeta = mergeRunIntoGlobalMeta({
+        discoveredZones: state.discoveredZones,
+        collectedWarmthIds: state.collectedWarmthIds,
+        seenNpcStages: state.seenNpcStages,
+      });
+      return {
+        ...state,
+        appScreen: 'title',
+        activeEnding: null,
+        activeOverlay: null,
+        dialogue: null,
+        ceremony: null,
+        debugPanelOpen: false,
+        bossPhase: 0,
+        globalMeta: nextMeta,
+      };
+    }
+    case 'MANUAL_SAVE': {
+      const savedAt = persistRunSnapshot(state);
+      const nextMeta = mergeRunIntoGlobalMeta({
+        discoveredZones: state.discoveredZones,
+        collectedWarmthIds: state.collectedWarmthIds,
+        seenNpcStages: state.seenNpcStages,
+      });
+      return {
+        ...state,
+        lastSavedAt: savedAt,
+        globalMeta: nextMeta,
+        toast: '已将当前进度写入本地古卷存档（跨周目图鉴已同步）。',
+      };
+    }
+    case 'MANUAL_LOAD': {
+      const meta = loadGlobalMeta();
+      const loaded = hydrateFromProgressSave(meta, 'playing');
+      return {
+        ...loaded,
+        toast: '已读取最近一次本地存档。',
+      };
+    }
+    case 'SET_MASTER_VOLUME': {
+      const vol = Math.max(0, Math.min(1, action.volume));
+      const nextMeta = updateAudioPreferences(vol, state.isMuted);
+      return {
+        ...state,
+        masterVolume: vol,
+        globalMeta: nextMeta,
+      };
+    }
     case 'TOGGLE_SPIRIT_VISION': {
       const next = action.force !== undefined ? action.force : !state.isSpiritVision;
       if (next && state.yang <= 4) {
         return {
           ...state,
           isSpiritVision: false,
-          toast: '阳火微弱，暂无法开启黑猫灵视。稍候片刻即可回温。',
+          toast: '阳火微弱，暂无法开启黑猫灵视。可饮用粗茶/雄黄酒或稍候回温。',
         };
       }
       return {
         ...state,
         isSpiritVision: next,
         toast: next
-          ? '黑猫灵视已开：红白民俗真相与暗纹显形，阳火正在缓降'
+          ? '黑猫灵视已开：红白民俗真相与三态畸变显形，阳火正在缓降'
           : '已归返表世界：灵佛古镇重现繁华假象',
       };
     }
@@ -190,6 +429,7 @@ function gameReducer(state: GameState, action: GameAction): GameState {
         currentZone: action.zoneId,
         pendingSpawn: action.spawn ?? null,
         discoveredZones: discovered,
+        bossPhase: action.zoneId === 'zone_2_mahavira_hall' ? state.bossPhase : 0,
         activeOverlay: null,
         dialogue: null,
       };
@@ -211,12 +451,22 @@ function gameReducer(state: GameState, action: GameAction): GameState {
       const nextCollected = already
         ? state.collectedWarmthIds
         : [...state.collectedWarmthIds, action.memoryId];
+      const nextMeta = mergeRunIntoGlobalMeta({
+        discoveredZones: state.discoveredZones,
+        collectedWarmthIds: nextCollected,
+        seenNpcStages: state.seenNpcStages,
+      });
       return {
         ...state,
         collectedWarmthIds: nextCollected,
+        globalMeta: nextMeta,
         activeOverlay: { type: 'warmth', memoryId: action.memoryId },
         dialogue: null,
-        toast: already ? state.toast : '已收录至《灵佛烟火志》',
+        toast: already
+          ? state.toast
+          : nextCollected.length === 6
+            ? '已集齐 6 则人间烟火！真结局破执筹码已成。'
+            : `已收录至《灵佛烟火志》（${nextCollected.length}/10）`,
       };
     }
     case 'ADD_ITEMS': {
@@ -228,6 +478,114 @@ function gameReducer(state: GameState, action: GameAction): GameState {
         ...state,
         inventoryIds: merged,
         toast: action.toast ?? state.toast,
+      };
+    }
+    case 'ADD_CONSUMABLE': {
+      const count = action.count ?? 1;
+      const cur = state.consumables[action.consumableId] ?? 0;
+      const item = CONSUMABLE_CATALOG[action.consumableId];
+      return {
+        ...state,
+        consumables: {
+          ...state.consumables,
+          [action.consumableId]: cur + count,
+        },
+        toast: action.toast ?? (item ? `获得消耗品【${item.name}】×${count}` : state.toast),
+      };
+    }
+    case 'USE_CONSUMABLE': {
+      const item = CONSUMABLE_CATALOG[action.consumableId];
+      const curCount = state.consumables[action.consumableId] ?? 0;
+      if (!item || !item.usable || curCount <= 0) {
+        return { ...state, toast: '该消耗品库存不足。' };
+      }
+
+      const nextHp = Math.min(state.maxHp, state.hp + (item.hpRestore ?? 0));
+      const nextYang = Math.min(state.maxYang, state.yang + (item.yangRestore ?? 0));
+      const nextSanity = Math.min(state.maxSanity, state.sanity + (item.sanityRestore ?? 0));
+      const nextBoost = item.lampBoostSeconds
+        ? Date.now() + item.lampBoostSeconds * 1000
+        : state.lampBoostUntil;
+
+      const effects: string[] = [];
+      if (item.hpRestore) effects.push(`命火+${item.hpRestore}`);
+      if (item.yangRestore) effects.push(`阳火+${item.yangRestore}`);
+      if (item.sanityRestore) effects.push(`心智+${item.sanityRestore}`);
+      if (item.lampBoostSeconds) effects.push(`油灯照明大增(${item.lampBoostSeconds}s)`);
+
+      return {
+        ...state,
+        hp: nextHp,
+        yang: nextYang,
+        sanity: nextSanity,
+        lampBoostUntil: nextBoost,
+        consumables: {
+          ...state.consumables,
+          [action.consumableId]: curCount - 1,
+        },
+        toast: `已使用【${item.name}】：${effects.join(' · ')}`,
+      };
+    }
+    case 'ASSIGN_QUICK_SLOT': {
+      const idx = Math.max(0, Math.min(3, action.slotIndex));
+      const nextSlots = [...state.quickConsumableSlots];
+      nextSlots[idx] = action.consumableId;
+      const item = action.consumableId ? CONSUMABLE_CATALOG[action.consumableId] : null;
+      return {
+        ...state,
+        quickConsumableSlots: nextSlots,
+        toast: item ? `已将【${item.name}】装入快捷栏 [${idx + 1}]` : `已清空快捷栏 [${idx + 1}]`,
+      };
+    }
+    case 'ADD_EQUIPMENT': {
+      const already = state.ownedEquipmentIds.includes(action.equipId);
+      const equip = EQUIPMENT_CATALOG[action.equipId];
+      return {
+        ...state,
+        ownedEquipmentIds: already ? state.ownedEquipmentIds : [...state.ownedEquipmentIds, action.equipId],
+        toast: action.toast ?? (equip ? `获得装备【${equip.name}】，按 [C] 可穿戴！` : state.toast),
+      };
+    }
+    case 'EQUIP_ITEM': {
+      const nextEquipped: EquippedMap = {
+        ...state.equipped,
+        [action.slot]: action.equipId,
+      };
+      const stats = computeCharacterStats(nextEquipped);
+      const eq = action.equipId ? EQUIPMENT_CATALOG[action.equipId] : null;
+      return {
+        ...state,
+        equipped: nextEquipped,
+        maxHp: stats.maxHp,
+        maxYang: stats.maxYang,
+        hp: Math.min(state.hp + Math.max(0, stats.maxHp - state.maxHp), stats.maxHp),
+        yang: Math.min(state.yang + Math.max(0, stats.maxYang - state.maxYang), stats.maxYang),
+        toast: eq ? `已装备【${eq.name}】` : '已卸下该部位装备',
+      };
+    }
+    case 'RECORD_NPC_STAGE': {
+      const prevStages = state.seenNpcStages[action.npcId] ?? [];
+      if (prevStages.includes(action.stage)) return state;
+      const nextSeen = {
+        ...state.seenNpcStages,
+        [action.npcId]: [...prevStages, action.stage].sort(),
+      };
+      const nextMeta = mergeRunIntoGlobalMeta({
+        discoveredZones: state.discoveredZones,
+        collectedWarmthIds: state.collectedWarmthIds,
+        seenNpcStages: nextSeen,
+      });
+      return {
+        ...state,
+        seenNpcStages: nextSeen,
+        globalMeta: nextMeta,
+      };
+    }
+    case 'CLAIM_CHOICE': {
+      if (state.claimedChoiceKeys.includes(action.choiceKey)) return state;
+      return {
+        ...state,
+        claimedChoiceKeys: [...state.claimedChoiceKeys, action.choiceKey],
       };
     }
     case 'UNLOCK_SCHOOL_IRON_GATE': {
@@ -269,8 +627,47 @@ function gameReducer(state: GameState, action: GameAction): GameState {
         ceremony: action.ceremony ?? state.ceremony,
       };
     }
+    case 'SET_BOSS_PHASE':
+      return {
+        ...state,
+        bossPhase: action.phase,
+      };
+    case 'COMPLETE_BOSS_SEAL3':
+      return {
+        ...state,
+        bloodSeals: 3,
+        bossPhase: 4,
+        bossDefeated: true,
+        isSpiritVision: false,
+      };
+    case 'TRIGGER_ENDING': {
+      const merged = mergeRunIntoGlobalMeta({
+        discoveredZones: state.discoveredZones,
+        collectedWarmthIds: state.collectedWarmthIds,
+        seenNpcStages: state.seenNpcStages,
+      });
+      const nextMeta = recordUnlockedEnding(action.endingId);
+      return {
+        ...state,
+        appScreen: 'ending',
+        activeEnding: action.endingId,
+        activeOverlay: null,
+        dialogue: null,
+        ceremony: null,
+        debugPanelOpen: false,
+        globalMeta: {
+          ...merged,
+          ...nextMeta,
+        },
+      };
+    }
     case 'SELECT_SLOT':
       return { ...state, selectedSlot: Math.max(0, Math.min(4, action.index)) };
+    case 'ADJUST_HP':
+      return {
+        ...state,
+        hp: Math.max(action.allowZero ? 0 : 1, Math.min(state.maxHp, state.hp + action.delta)),
+      };
     case 'ADJUST_YANG': {
       const nextYang = Math.max(0, Math.min(state.maxYang, state.yang + action.delta));
       if (nextYang <= 0 && state.isSpiritVision) {
@@ -289,8 +686,11 @@ function gameReducer(state: GameState, action: GameAction): GameState {
     }
     case 'SET_TOAST':
       return { ...state, toast: action.message };
-    case 'TOGGLE_MUTE':
-      return { ...state, isMuted: !state.isMuted };
+    case 'TOGGLE_MUTE': {
+      const nextMuted = !state.isMuted;
+      const nextMeta = updateAudioPreferences(state.masterVolume, nextMuted);
+      return { ...state, isMuted: nextMuted, globalMeta: nextMeta };
+    }
     case 'TOGGLE_DEBUG_PANEL':
       return { ...state, debugPanelOpen: !state.debugPanelOpen };
     case 'DEBUG_JUMP_ACT': {
@@ -364,23 +764,76 @@ function gameReducer(state: GameState, action: GameAction): GameState {
         'item_zhenxin_key',
       ];
       const discovered = WORLD_ZONES.map((z) => z.id);
+      const allEquip = EQUIPMENT_LIST.map((e) => e.id);
+      const stockedCons: Record<string, number> = { ...state.consumables };
+      Object.keys(CONSUMABLE_CATALOG).forEach((id) => {
+        stockedCons[id] = Math.max(stockedCons[id] ?? 0, 5);
+      });
       return {
         ...state,
         inventoryIds: allIds,
+        ownedEquipmentIds: allEquip,
+        consumables: stockedCons,
         schoolIronGateUnlocked: true,
         discoveredZones: discovered,
-        toast: '[调试] 已发放全套主线信物并开放全部九区传送',
+        toast: '[调试] 已发放全套主线信物、全部 7 部位装备、消耗品与九区传送',
+      };
+    }
+    case 'DEBUG_UNLOCK_ALL_CODEX': {
+      const allWarmth = WARMTH_MEMORIES.map((w) => w.id);
+      const allNpcStages: Record<string, number[]> = {};
+      CORE_NPCS.forEach((npc) => {
+        allNpcStages[npc.id] = [0, 1, 2];
+      });
+      const allZones = WORLD_ZONES.map((z) => z.id);
+      const nextMeta = mergeRunIntoGlobalMeta({
+        discoveredZones: allZones,
+        collectedWarmthIds: allWarmth,
+        seenNpcStages: allNpcStages,
+      });
+      return {
+        ...state,
+        collectedWarmthIds: allWarmth,
+        seenNpcStages: allNpcStages,
+        discoveredZones: allZones,
+        schoolIronGateUnlocked: true,
+        globalMeta: nextMeta,
+        toast: '[调试] 已解锁全套 10 则烟火志、7 位 NPC 三态图鉴与九大场景',
+      };
+    }
+    case 'DEBUG_ENTER_MAHAVIRA_HALL': {
+      const items = new Set(state.inventoryIds);
+      [
+        'item_oil_lamp',
+        'item_cracked_tablet',
+        'item_cinnabar_talisman',
+        'item_annotated_sutra',
+        'item_zhijing_notes',
+        'item_temple_seal_map',
+        'item_zhenxin_key',
+      ].forEach((id) => items.add(id));
+      return {
+        ...state,
+        appScreen: 'playing',
+        currentAct: 5,
+        bloodSeals: Math.max(state.bloodSeals, 2),
+        templeStage: 2,
+        inventoryIds: Array.from(items),
+        currentZone: 'zone_2_mahavira_hall',
+        pendingSpawn: { x: 0, z: 4.8 },
+        bossPhase: 0,
+        activeOverlay: null,
+        dialogue: null,
+        debugPanelOpen: false,
+        toast: '[调试] 已空降第 5 幕 3D 大雄宝殿！靠近佛前莲台按 [E] 开启千手肉佛终战。',
       };
     }
     case 'RESET_SAVE': {
-      try {
-        window.localStorage.removeItem(STORAGE_KEY);
-      } catch {
-        // ignore storage errors
-      }
+      clearProgressSave();
+      const meta = loadGlobalMeta();
       return {
-        ...INITIAL_GAME_STATE,
-        toast: '已重置存档，回到第 1 幕初始状态。',
+        ...createFreshRunState(meta, 'playing'),
+        toast: '已重置进度存档（全局图鉴与结局成就仍永久保留）。',
       };
     }
     default:
@@ -402,45 +855,39 @@ interface GameContextValue {
 const GameContext = createContext<GameContextValue | null>(null);
 
 export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [state, dispatch] = useReducer(gameReducer, undefined, loadPersistedState);
+  const [state, dispatch] = useReducer(gameReducer, undefined, loadInitialState);
 
+  // Silent auto-save on key gameplay milestones while actively playing
   useEffect(() => {
-    try {
-      const toSave = {
-        currentAct: state.currentAct,
-        bloodSeals: state.bloodSeals,
-        templeStage: state.templeStage,
-        weather: state.weather,
-        hp: state.hp,
-        yang: Math.round(state.yang),
-        sanity: Math.round(state.sanity),
-        inventoryIds: state.inventoryIds,
-        collectedWarmthIds: state.collectedWarmthIds,
-        discoveredZones: state.discoveredZones,
-        currentZone: state.currentZone,
-        schoolIronGateUnlocked: state.schoolIronGateUnlocked,
-        templeCenserLit: state.templeCenserLit,
-        solvedPuzzles: state.solvedPuzzles,
-      };
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
-    } catch {
-      // ignore storage errors
-    }
+    if (state.appScreen !== 'playing') return;
+    persistRunSnapshot(state);
+    mergeRunIntoGlobalMeta({
+      discoveredZones: state.discoveredZones,
+      collectedWarmthIds: state.collectedWarmthIds,
+      seenNpcStages: state.seenNpcStages,
+    });
   }, [
+    state.appScreen,
     state.currentAct,
     state.bloodSeals,
     state.templeStage,
     state.weather,
-    state.hp,
-    state.yang,
-    state.sanity,
     state.inventoryIds,
+    state.consumables,
+    state.quickConsumableSlots,
+    state.coins,
+    state.hellNotes,
+    state.ownedEquipmentIds,
+    state.equipped,
+    state.seenNpcStages,
+    state.claimedChoiceKeys,
     state.collectedWarmthIds,
     state.discoveredZones,
     state.currentZone,
     state.schoolIronGateUnlocked,
     state.templeCenserLit,
     state.solvedPuzzles,
+    state.bossDefeated,
   ]);
 
   useEffect(() => {
@@ -451,22 +898,44 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => window.clearTimeout(timer);
   }, [state.toast]);
 
-  // Yang drain during Spirit Vision (including inside Paper Bride close-ups!) and gentle recovery outside
+  // Yang drain during Spirit Vision (and Stage 2 Mahavira Hall paper effigies whisper drain!)
   useEffect(() => {
+    if (state.appScreen !== 'playing') return;
     const interval = window.setInterval(() => {
       const pauseDrain =
         state.ceremony !== null ||
         (state.activeOverlay !== null && state.activeOverlay.type !== 'paperBride');
       if (pauseDrain) return;
 
+      const stats = computeCharacterStats(state.equipped);
+      const rainExtra = state.weather === 'rain' ? 1.15 : 1.0;
+
+      if (state.bossPhase === 2) {
+        // Stage 2 Mahavira Boss: 3 smiling paper effigies whisper & slowly drain Yang
+        const whisperDrain = 1.65 * stats.yangDrainMultiplier;
+        dispatch({ type: 'ADJUST_YANG', delta: -whisperDrain });
+        return;
+      }
+
       if (state.isSpiritVision) {
-        dispatch({ type: 'ADJUST_YANG', delta: -1.4 });
-      } else if (state.yang < state.maxYang) {
-        dispatch({ type: 'ADJUST_YANG', delta: 1.2 });
+        const drain = 1.4 * rainExtra * stats.yangDrainMultiplier;
+        dispatch({ type: 'ADJUST_YANG', delta: -drain });
+      } else if (state.yang < state.maxYang && state.bossPhase === 0) {
+        dispatch({ type: 'ADJUST_YANG', delta: 1.3 });
       }
     }, 450);
     return () => window.clearInterval(interval);
-  }, [state.isSpiritVision, state.activeOverlay, state.ceremony, state.yang, state.maxYang]);
+  }, [
+    state.appScreen,
+    state.isSpiritVision,
+    state.activeOverlay,
+    state.ceremony,
+    state.yang,
+    state.maxYang,
+    state.equipped,
+    state.weather,
+    state.bossPhase,
+  ]);
 
   const toggleSpiritVision = useCallback((force?: boolean) => {
     dispatch({ type: 'TOGGLE_SPIRIT_VISION', force });

@@ -58,7 +58,7 @@ export const DebugOverlay: React.FC = () => {
         </div>
       </div>
 
-      {/* Vitals & Items */}
+      {/* Vitals, Items, Equipment & Codex */}
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
@@ -74,9 +74,18 @@ export const DebugOverlay: React.FC = () => {
           className="py-1.5 px-2 bg-[#1c1510] border border-[#7c6140]/60 hover:border-[#d8b170] text-[#e6d5b8] cursor-pointer"
           style={{ borderRadius: '2px' }}
         >
-          发放全信物+开九区
+          全信物+全装备+九区
         </button>
       </div>
+
+      <button
+        type="button"
+        onClick={() => dispatch({ type: 'DEBUG_UNLOCK_ALL_CODEX' })}
+        className="w-full py-1.5 px-2 bg-[#231911] border border-[#9e7c4d]/60 hover:border-[#e6c484] text-[#f0d8a8] cursor-pointer"
+        style={{ borderRadius: '2px' }}
+      >
+        解锁全 10 则烟火志 + 7 NPC 三态图鉴
+      </button>
 
       {/* Weather Switch */}
       <div>
@@ -120,6 +129,45 @@ export const DebugOverlay: React.FC = () => {
               {z.codeNumber} {z.shortName}
             </button>
           ))}
+        </div>
+      </div>
+
+      {/* Act 5 Mahavira Hall Boss & 3 Endings Quick Preview */}
+      <div className="pt-2 border-t border-[#8f7047]/35 space-y-2">
+        <button
+          type="button"
+          onClick={() => dispatch({ type: 'DEBUG_ENTER_MAHAVIRA_HALL' })}
+          className="w-full py-1.5 px-2 bg-[#5c1b18] hover:bg-[#75221e] border border-[#e38672] text-[#fff0e8] font-semibold cursor-pointer"
+          style={{ borderRadius: '2px' }}
+        >
+          空降 3D 大雄宝殿（千手肉佛 Boss 战）
+        </button>
+
+        <div className="grid grid-cols-3 gap-1.5">
+          <button
+            type="button"
+            onClick={() => dispatch({ type: 'TRIGGER_ENDING', endingId: 'true_dawn' })}
+            className="py-1 text-[11px] bg-[#2a2010] border border-[#d6b174]/70 text-[#ffe08c] hover:border-[#ffe08c] cursor-pointer"
+            style={{ borderRadius: '2px' }}
+          >
+            真结局
+          </button>
+          <button
+            type="button"
+            onClick={() => dispatch({ type: 'TRIGGER_ENDING', endingId: 'normal_burn' })}
+            className="py-1 text-[11px] bg-[#241612] border border-[#b56d54]/70 text-[#f2b8a2] hover:border-[#f2b8a2] cursor-pointer"
+            style={{ borderRadius: '2px' }}
+          >
+            普结局
+          </button>
+          <button
+            type="button"
+            onClick={() => dispatch({ type: 'TRIGGER_ENDING', endingId: 'bad_bliss' })}
+            className="py-1 text-[11px] bg-[#2b1114] border border-[#b54642]/70 text-[#f09e98] hover:border-[#f09e98] cursor-pointer"
+            style={{ borderRadius: '2px' }}
+          >
+            坏结局
+          </button>
         </div>
       </div>
     </aside>

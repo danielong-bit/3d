@@ -5,19 +5,30 @@ import { useGameStore } from '../../store/gameStore';
 export const PrologueModal: React.FC = () => {
   const { state, closeOverlay, dispatch } = useGameStore();
 
+  const actObjective =
+    state.currentAct === 1
+      ? '前往【① 主要大街】夹道暗巷，用老式油灯斜照法线暗墙，取得《镇民许愿名册残页》。'
+      : state.currentAct === 2
+        ? '回【⑤ 林家老宅】排定祖龛牌位，并前往【⑥ 纸扎铺】完成辨伪与红线朱砂阵，取得【生锈铁钥匙】与【朱砂黄符】。'
+        : state.currentAct === 3
+          ? '赴【③ 古镇学校】打开西端封锁铁门进入隐藏的【④ 神秘老宅】，拼合智净残经并破解“极乐在心”佛匣锁，破除第 1 道血封。'
+          : state.currentAct === 4
+            ? '先赴【⑧ 荒山乱葬岗】按年份点亮无名木牌白灯笼取得【镇魂铜铃】；再赴【② 密宗古刹】青铜香炉燃残香，入后院古井贴黄符摇铜铃破第 2 道血封。'
+            : '大雄宝殿巍峨殿门已开！携【镇心佛钥】与人间烟火旧忆踏入正殿，直面“极乐之梦”终章。';
+
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-black/78 p-4 md:p-6 pointer-events-auto"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4 md:p-6 pointer-events-auto"
       role="dialog"
       aria-label="序章·明灯传极乐之梦"
     >
       <div
-        className="parchment-scroll w-full max-w-[740px] max-h-[86vh] flex flex-col overflow-hidden"
+        className="parchment-scroll w-full max-w-[780px] max-h-[88vh] flex flex-col overflow-hidden"
         style={{ borderRadius: '6px' }}
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#a88452]/35 bg-[#16100c]">
           <h2 className="text-[19px] font-bold tracking-[0.2em] text-[#ecd7b2]">
-            序章 · 极乐灵佛
+            序章古卷 · 误入灵佛镇
           </h2>
           <button
             type="button"
@@ -31,40 +42,57 @@ export const PrologueModal: React.FC = () => {
         </div>
 
         <div className="flex-1 overflow-y-auto antique-scroll p-6 space-y-5">
+          {/* Progress Summary Strip */}
           <div className="flex flex-wrap items-center gap-4 text-[12px] text-[#bfa782] pb-3 border-b border-[#8f7047]/30">
             <span>
               当前主线：<strong className="font-mono-num text-[#e6c484]">第 {state.currentAct} 幕</strong> / 5
             </span>
             <span aria-hidden="true">·</span>
             <span>
-              已破血封：<strong className="font-mono-num text-[#e6c484]">{state.bloodSeals}</strong> / 3
+              古刹血封：<strong className="font-mono-num text-[#eb8f82]">{state.bloodSeals}</strong> / 3
             </span>
             <span aria-hidden="true">·</span>
             <span>
-              古寺进度：<strong className="font-mono-num text-[#e6c484]">{state.templeStage}</strong> / 3
+              烟火收集：<strong className="font-mono-num text-[#e6c484]">{state.collectedWarmthIds.length}</strong> / 10
             </span>
           </div>
 
+          {/* Prologue Backstory */}
           <div className="space-y-3 text-[14px] leading-8 text-[#e7dbc7]">
             <p>
-              江南深雾处有古镇名曰“灵佛”。近年网络风传镇北密宗古刹许愿极灵，一时游人如织，青石长街重挂红灯。
+              连日求职碰壁的深秋雨夜，失业的林小盏抱着收养的黑猫缩在出租屋里，手机屏幕上突然不断弹出一条诡异的同城短视频——“江南秘境灵佛镇，密宗古刹许愿必灵，烦恼尽消，一夜极乐”。
             </p>
             <p>
-              唯有提着祖传黄铜油灯归乡的林小盏与随行黑猫知晓——这满街笑脸迎客的“极乐盛景”，不过是遮蔽百年死气的表世界假象。一旦以黑猫灵视窥破浓雾，便见朱符压墙、镇民神魂虚耗，而路边那些温情脉脉的民国旧碑，早停留在近百年前的冬月。
+              鬼使神差之下，她提着外婆遗留的祖传老式黄铜油灯、抱起黑猫循着定位来到山雾深处的灵佛镇。可就在踏过西南【⑨ 入镇牌坊】的刹那，背后浓雾骤然凝成死墙封死归路；手机信号彻底断绝，长街虽挂满红灯、笑脸迎客，可每当借黑猫双瞳开启【灵视】，便见朱符压墙、镇民神魂虚耗畸变，而街角那些温热鲜活的民国旧物，竟全停笔于近百年前的冬月……
             </p>
           </div>
 
-          <div className="p-4 bg-[#140f0c] border border-[#8f7047]/35 space-y-2 text-[13px] text-[#cbb89a]">
-            <div className="font-semibold text-[#e6c68a] tracking-wider mb-1">
-              灵佛镇九区漫游与主线指引
+          {/* Current Objective */}
+          <div className="p-4 bg-[#18120d] border border-[#b58f58]/45 space-y-1.5">
+            <div className="text-[12px] font-semibold text-[#ebd09c] tracking-widest">
+              当前主线目标
             </div>
-            <div>1. 使用 WASD + Shift 漫步 9 大立体 2.5D 区域，靠近边缘路牌按 E 步行跨区，或按 M 打开《全域城镇舆图》快速传送。</div>
-            <div>2. 按 Q 随时切换【表世界 ⇄ 黑猫灵视】（纸嫁衣特写解谜中同样生效），按 T 切换晴日 / 细雨 / 黑灰异象。</div>
-            <div>3. 第 1 幕调查①大街法线暗墙；第 2 幕解开⑤林家供桌与⑥纸扎铺红线朱砂阵；第 3 幕用铁钥开启③学校铁门，显露隐藏的④神秘老宅并破第 1 道血封。</div>
-            <div>4. 第 4 幕在⑧荒山乱葬岗点亮无名木牌灯阵，再赴②密宗古刹青铜香炉燃残香、后院古井贴黄符摇铜铃破第 2 道血封，开启大雄宝殿终局之门。</div>
+            <p className="text-[13px] text-[#dfd1ba] leading-relaxed">{actObjective}</p>
           </div>
 
-          <div className="pt-2 flex justify-end">
+          {/* Full Controls Keybind Overview */}
+          <div className="p-4 bg-[#140f0c] border border-[#8f7047]/35 space-y-2 text-[12px] text-[#cbb89a]">
+            <div className="font-semibold text-[#e6c68a] tracking-wider mb-1 text-[13px]">
+              操作键位一览
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-1.5 gap-x-6">
+              <div><strong className="font-mono-num text-[#ebd09c]">WASD / Shift</strong> — 2.5D 立体漫步与轻跑</div>
+              <div><strong className="font-mono-num text-[#ebd09c]">E / 空格</strong> — 对话、调查烟火、解谜与跨区</div>
+              <div><strong className="font-mono-num text-[#ebd09c]">Q</strong> — 切换【表世界 ⇄ 黑猫灵视】（特写与对话通用）</div>
+              <div><strong className="font-mono-num text-[#ebd09c]">M</strong> — 打开《灵佛镇·全域城镇舆图》传送</div>
+              <div><strong className="font-mono-num text-[#ebd09c]">I</strong> — 打开双页背包（消耗品 / 任务道具）</div>
+              <div><strong className="font-mono-num text-[#ebd09c]">C</strong> — 打开林小盏 7 部位引线装备界面</div>
+              <div><strong className="font-mono-num text-[#ebd09c]">B</strong> — 打开三合一图鉴（场景 / 角色三态 / 烟火志）</div>
+              <div><strong className="font-mono-num text-[#ebd09c]">1–4 / T</strong> — 快捷使用消耗品 / 切换晴雨黑灰天气</div>
+            </div>
+          </div>
+
+          <div className="pt-1 flex justify-end">
             <button
               type="button"
               onClick={() => {

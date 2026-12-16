@@ -4,8 +4,11 @@ export type GateStatus =
   | 'SURFACE_LOCKED'
   | 'UNLOCKED_INTERACTIVE'
   | 'WARMTH_MEMORY'
+  | 'NPC_DIALOGUE'
   | 'DIALOGUE_ONLY'
-  | 'IRON_GATE_UNLOCK';
+  | 'IRON_GATE_UNLOCK'
+  | 'MAHAVIRA_HALL_ENTER'
+  | 'BOSS_ALTAR_TRIGGER';
 
 export type PaperBridePuzzleId =
   | 'alley_normal_wall'
@@ -136,15 +139,17 @@ export interface HotspotDefinition {
   zoneId: ZoneId;
   label: string;
   sublabel: string;
-  kind: 'warmth' | 'puzzle_gate' | 'npc' | 'inspect' | 'iron_gate';
+  kind: 'warmth' | 'puzzle_gate' | 'npc' | 'inspect' | 'iron_gate' | 'mahavira_gate' | 'boss_altar';
   x: number;
   y: number;
   z: number;
   interactRadius: number;
   requiredAct?: number;
   requiredItems?: string[];
+  requiredBloodSeals?: number;
   requiresTempleCenser?: boolean;
   warmthMemoryId?: string;
+  npcId?: string;
   paperBridePuzzleId?: PaperBridePuzzleId;
   lockedDialogue?: {
     speaker: string;
@@ -166,14 +171,14 @@ export const SCENE_HOTSPOTS: HotspotDefinition[] = [
   {
     id: 'archway_warmth_stele',
     zoneId: 'zone_9_archway',
-    label: '民国修路功德残碑',
-    sublabel: '过去烟火 · 随时可查',
+    label: '民国廿一年修路功德残碑',
+    sublabel: '过去烟火 [1/10] · 随时可查',
     kind: 'warmth',
     x: -4.2,
     y: 1.4,
     z: -2.2,
-    interactRadius: 2.3,
-    warmthMemoryId: 'warmth_road_stele',
+    interactRadius: 2.4,
+    warmthMemoryId: 'warmth_01_road_stele',
   },
   {
     id: 'archway_checkin_board',
@@ -199,26 +204,62 @@ export const SCENE_HOTSPOTS: HotspotDefinition[] = [
   {
     id: 'street_warmth_chalkboard',
     zoneId: 'zone_1_street',
-    label: '赵记茶面·旧粉笔黑板',
-    sublabel: '过去烟火 · 随时可查',
+    label: '赵师傅的赊账粉笔板',
+    sublabel: '过去烟火 [2/10] · 随时可查',
     kind: 'warmth',
-    x: -2.2,
+    x: -2.6,
     y: 1.5,
     z: -2.6,
-    interactRadius: 2.3,
-    warmthMemoryId: 'warmth_noodle_chalkboard',
+    interactRadius: 2.2,
+    warmthMemoryId: 'warmth_02_noodle_chalkboard',
   },
   {
-    id: 'street_warmth_stele',
+    id: 'street_warmth_herb_prescriptions',
     zoneId: 'zone_1_street',
-    label: '百草堂墙根·旧石碑拓',
-    sublabel: '过去烟火 · 随时可查',
+    label: '孙大夫的赠药旧方笺',
+    sublabel: '过去烟火 [3/10] · 随时可查',
     kind: 'warmth',
     x: -9.8,
     y: 1.3,
     z: -2.4,
     interactRadius: 2.3,
-    warmthMemoryId: 'warmth_road_stele',
+    warmthMemoryId: 'warmth_03_herb_prescriptions',
+  },
+  {
+    id: 'street_npc_sun_doctor',
+    zoneId: 'zone_1_street',
+    label: '孙大夫（百草堂）',
+    sublabel: '三态镇民 · 立绘对话',
+    kind: 'npc',
+    npcId: 'npc_sun_doctor',
+    x: -6.8,
+    y: 1.5,
+    z: -1.5,
+    interactRadius: 2.3,
+  },
+  {
+    id: 'street_npc_zhao_noodle',
+    zoneId: 'zone_1_street',
+    label: '赵师傅（茶面摊）',
+    sublabel: '三态镇民 · 立绘对话',
+    kind: 'npc',
+    npcId: 'npc_zhao_noodle',
+    x: -1.4,
+    y: 1.5,
+    z: -1.5,
+    interactRadius: 2.2,
+  },
+  {
+    id: 'street_npc_geng_watchman',
+    zoneId: 'zone_1_street',
+    label: '老耿（巡夜更夫）',
+    sublabel: '三态镇民 · 立绘对话',
+    kind: 'npc',
+    npcId: 'npc_geng_watchman',
+    x: 4.9,
+    y: 1.5,
+    z: -1.6,
+    interactRadius: 2.2,
   },
   {
     id: 'street_alley_wall',
@@ -229,29 +270,10 @@ export const SCENE_HOTSPOTS: HotspotDefinition[] = [
     x: 3.1,
     y: 1.7,
     z: -3.2,
-    interactRadius: 2.6,
+    interactRadius: 2.5,
     requiredAct: 1,
     requiredItems: [],
     paperBridePuzzleId: 'alley_normal_wall',
-  },
-  {
-    id: 'street_baicaotang_npc',
-    zoneId: 'zone_1_street',
-    label: '百草堂药铺伙计',
-    sublabel: '镇民交谈',
-    kind: 'npc',
-    x: -6.8,
-    y: 1.5,
-    z: -1.5,
-    interactRadius: 2.2,
-    surfaceDialogue: {
-      speaker: '百草堂伙计（笑脸迎客）',
-      text: '“姑娘也是来灵佛镇打卡许愿的？咱们古寺香火可灵着呢！买包安神香草不？前面小巷潮湿黑漆漆的，可别往里钻呀。”',
-    },
-    spiritDialogue: {
-      speaker: '百草堂伙计（眼圈乌青·气若游丝）',
-      text: '“……别点香……求一次愿，就割一截魂……小巷砖缝里还压着当年没烧干净的名册……救救我们……”',
-    },
   },
   {
     id: 'street_vending_machine',
@@ -259,10 +281,10 @@ export const SCENE_HOTSPOTS: HotspotDefinition[] = [
     label: '红色老式自动贩卖机',
     sublabel: '异样物件',
     kind: 'inspect',
-    x: 6.7,
+    x: 7.4,
     y: 1.6,
     z: -2.5,
-    interactRadius: 2.2,
+    interactRadius: 2.1,
     surfaceDialogue: {
       speaker: '林小盏',
       text: '古色古香的青砖街边突兀立着一台漆皮斑驳的红色贩卖机，灯箱嗡嗡作响，橱窗里只摆着一排没有商标的暗红瓶装饮料。',
@@ -293,6 +315,18 @@ export const SCENE_HOTSPOTS: HotspotDefinition[] = [
   },
 
   // ============ ⑤ 林家老宅 ============
+  {
+    id: 'lin_house_warmth_shoes',
+    zoneId: 'zone_5_lin_house',
+    label: '未缝完的红布虎头鞋',
+    sublabel: '过去烟火 [4/10] · 随时可查',
+    kind: 'warmth',
+    x: 3.4,
+    y: 1.2,
+    z: -1.4,
+    interactRadius: 2.3,
+    warmthMemoryId: 'warmth_04_tiger_shoes',
+  },
   {
     id: 'lin_house_main_door',
     zoneId: 'zone_5_lin_house',
@@ -334,16 +368,28 @@ export const SCENE_HOTSPOTS: HotspotDefinition[] = [
 
   // ============ ⑥ 纸扎铺（青雾水巷桥头） ============
   {
-    id: 'canal_warmth_sign',
+    id: 'paper_shop_warmth_ledger',
     zoneId: 'zone_6_paper_shop',
-    label: '桥头夜航灯棚木牌',
-    sublabel: '过去烟火 · 随时可查',
+    label: '孙掌柜的义扎账本',
+    sublabel: '过去烟火 [5/10] · 随时可查',
     kind: 'warmth',
     x: -5.4,
     y: 1.5,
     z: -1.8,
     interactRadius: 2.3,
-    warmthMemoryId: 'warmth_canal_lantern_note',
+    warmthMemoryId: 'warmth_05_paper_ledger',
+  },
+  {
+    id: 'paper_shop_npc_sun',
+    zoneId: 'zone_6_paper_shop',
+    label: '孙掌柜（往生纸扎铺）',
+    sublabel: '三态镇民 · 立绘对话',
+    kind: 'npc',
+    npcId: 'npc_sun_paper',
+    x: 4.5,
+    y: 1.5,
+    z: -1.3,
+    interactRadius: 2.4,
   },
   {
     id: 'canal_paper_shop_door',
@@ -351,10 +397,10 @@ export const SCENE_HOTSPOTS: HotspotDefinition[] = [
     label: '往生纸扎铺·柜台与工作台',
     sublabel: '第 2 幕 B · 辨伪与红线阵',
     kind: 'puzzle_gate',
-    x: 6.8,
+    x: 7.4,
     y: 1.8,
     z: -2.4,
-    interactRadius: 2.8,
+    interactRadius: 2.6,
     requiredAct: 2,
     requiredItems: ['item_wish_ledger_page'],
     paperBridePuzzleId: 'paper_shop_dual',
@@ -364,27 +410,32 @@ export const SCENE_HOTSPOTS: HotspotDefinition[] = [
       catWarning: '【黑猫预警】黑猫对着门口纸人龇牙低吼（需第 2 幕并持有【镇民许愿名册残页】方可入内辨伪）。',
     },
   },
-  {
-    id: 'canal_boatman_npc',
-    zoneId: 'zone_6_paper_shop',
-    label: '桥头守雾老人',
-    sublabel: '镇民交谈',
-    kind: 'npc',
-    x: 1.2,
-    y: 2.2,
-    z: -0.9,
-    interactRadius: 2.4,
-    surfaceDialogue: {
-      speaker: '桥头老人',
-      text: '“青雾水巷好景致啊，姑娘莫往运河深处探头。水凉，灯影晃眼，走稳石拱桥。”',
-    },
-    spiritDialogue: {
-      speaker: '桥头老人（惨白呆滞）',
-      text: '“纸扎铺孙掌柜……早就薄得像一张纸了……柜台后头真正喘气的，才不是人……”',
-    },
-  },
 
   // ============ ③ 古镇学校 ============
+  {
+    id: 'school_warmth_notebook',
+    zoneId: 'zone_3_school',
+    label: '小梁的旧作文本与弹珠',
+    sublabel: '过去烟火 [6/10] · 随时可查',
+    kind: 'warmth',
+    x: -4.2,
+    y: 1.3,
+    z: 1.0,
+    interactRadius: 2.3,
+    warmthMemoryId: 'warmth_06_liang_notebook',
+  },
+  {
+    id: 'school_npc_shen_liang',
+    zoneId: 'zone_3_school',
+    label: '沈先生 & 同窗小梁',
+    sublabel: '三态师生 · 立绘对话',
+    kind: 'npc',
+    npcId: 'npc_shen_liang_school',
+    x: 3.8,
+    y: 1.5,
+    z: -1.4,
+    interactRadius: 2.5,
+  },
   {
     id: 'school_locked_iron_gate',
     zoneId: 'zone_3_school',
@@ -409,10 +460,10 @@ export const SCENE_HOTSPOTS: HotspotDefinition[] = [
     label: '教学楼·绿灯走廊入口',
     sublabel: '校园勘察',
     kind: 'inspect',
-    x: 1.5,
+    x: 0.2,
     y: 1.8,
     z: -2.4,
-    interactRadius: 2.5,
+    interactRadius: 2.3,
     surfaceDialogue: {
       speaker: '林小盏',
       text: '教学楼走廊顶上的绿色应急灯滋滋闪动，空荡荡的木课桌整齐排着，黑板上还留着民国年间的粉笔字迹。',
@@ -424,6 +475,18 @@ export const SCENE_HOTSPOTS: HotspotDefinition[] = [
   },
 
   // ============ ④ 神秘老宅 ============
+  {
+    id: 'mystery_warmth_copybook',
+    zoneId: 'zone_4_mystery_house',
+    label: '智净法师的识字描红本与双茶盏',
+    sublabel: '过去烟火 [7/10] · 随时可查',
+    kind: 'warmth',
+    x: 4.2,
+    y: 1.5,
+    z: -1.8,
+    interactRadius: 2.4,
+    warmthMemoryId: 'warmth_07_zhijing_copybook',
+  },
   {
     id: 'mystery_house_study',
     zoneId: 'zone_4_mystery_house',
@@ -443,45 +506,31 @@ export const SCENE_HOTSPOTS: HotspotDefinition[] = [
       catWarning: '【黑猫预警】黑猫轻踩枯叶，注视着门厅深处的旧书案。',
     },
   },
-  {
-    id: 'mystery_house_vines',
-    zoneId: 'zone_4_mystery_house',
-    label: '枯藤缠绕的残破廊柱',
-    sublabel: '老宅痕迹',
-    kind: 'inspect',
-    x: 4.2,
-    y: 1.5,
-    z: -1.8,
-    interactRadius: 2.3,
-    surfaceDialogue: {
-      speaker: '林小盏',
-      text: '廊柱漆皮剥落殆尽，干枯藤蔓下刻着半句仓促的禅偈，显是当年仓皇藏身之人所留。',
-    },
-    spiritDialogue: {
-      speaker: '林小盏（灵视所见）',
-      text: '暗红雾气被老宅门槛外的佛经残印挡在三尺之外——智净法师当年拼死护住了这间书房。',
-    },
-  },
 
   // ============ ⑦ 码头渡口 ============
+  {
+    id: 'pier_warmth_letter',
+    zoneId: 'zone_7_pier',
+    label: '老蒋未寄出的家书',
+    sublabel: '过去烟火 [8/10] · 随时可查',
+    kind: 'warmth',
+    x: 6.2,
+    y: 1.2,
+    z: 1.6,
+    interactRadius: 2.5,
+    warmthMemoryId: 'warmth_08_jiang_letter',
+  },
   {
     id: 'pier_laojiang_npc',
     zoneId: 'zone_7_pier',
     label: '船夫老蒋',
-    sublabel: '渡口交谈',
+    sublabel: '三态镇民 · 立绘对话',
     kind: 'npc',
+    npcId: 'npc_jiang_boatman',
     x: 2.4,
     y: 1.5,
     z: 0.4,
     interactRadius: 2.5,
-    surfaceDialogue: {
-      speaker: '船夫老蒋',
-      text: '“水雾重了，乌篷船轻易不开。姑娘要往东边荒山走，记得提紧手里那盏油灯——乱葬岗的白灯笼可分不清生人死人。”',
-    },
-    spiritDialogue: {
-      speaker: '船夫老蒋（青灰疲惫·蓑衣滴水）',
-      text: '“……当年修路我也捐了七日工啊……如今却只能困在这栈桥上，一遍遍摆渡没有重量的空影……”',
-    },
   },
   {
     id: 'pier_ticket_booth',
@@ -505,6 +554,18 @@ export const SCENE_HOTSPOTS: HotspotDefinition[] = [
 
   // ============ ⑧ 荒山乱葬岗 ============
   {
+    id: 'graveyard_warmth_tablets',
+    zoneId: 'zone_8_graveyard',
+    label: '几十块手削无名木牌',
+    sublabel: '过去烟火 [9/10] · 随时可查',
+    kind: 'warmth',
+    x: -5.2,
+    y: 1.5,
+    z: -1.8,
+    interactRadius: 2.4,
+    warmthMemoryId: 'warmth_09_grave_tablets',
+  },
+  {
     id: 'graveyard_nameless_tablets',
     zoneId: 'zone_8_graveyard',
     label: '无名木牌与四盏白灯笼',
@@ -513,7 +574,7 @@ export const SCENE_HOTSPOTS: HotspotDefinition[] = [
     x: 0.0,
     y: 1.8,
     z: -2.2,
-    interactRadius: 2.8,
+    interactRadius: 2.7,
     requiredAct: 4,
     requiredItems: ['item_zhijing_notes'],
     paperBridePuzzleId: 'graveyard_lanterns',
@@ -545,16 +606,28 @@ export const SCENE_HOTSPOTS: HotspotDefinition[] = [
 
   // ============ ② 古寺·密宗古刹 ============
   {
-    id: 'temple_warmth_tea',
+    id: 'temple_warmth_old_wishes',
     zoneId: 'zone_2_temple',
-    label: '山门外·旧义茶亭残匾',
-    sublabel: '过去烟火 · 随时可查',
+    label: '被香灰掩盖的朴素旧愿',
+    sublabel: '过去烟火 [10/10] · 随时可查',
     kind: 'warmth',
     x: -7.8,
     y: 1.5,
     z: 2.0,
-    interactRadius: 2.4,
-    warmthMemoryId: 'warmth_temple_tea_shed',
+    interactRadius: 2.5,
+    warmthMemoryId: 'warmth_10_temple_old_wishes',
+  },
+  {
+    id: 'temple_npc_zhijing',
+    zoneId: 'zone_2_temple',
+    label: '智净法师（密宗古刹）',
+    sublabel: '三态老僧 · 立绘对话',
+    kind: 'npc',
+    npcId: 'npc_zhijing_monk',
+    x: -4.2,
+    y: 1.6,
+    z: -1.4,
+    interactRadius: 2.6,
   },
   {
     id: 'temple_bronze_censer',
@@ -599,20 +672,32 @@ export const SCENE_HOTSPOTS: HotspotDefinition[] = [
     id: 'temple_grand_hall_gate',
     zoneId: 'zone_2_temple',
     label: '正殿·大雄宝殿巍峨大门',
-    sublabel: '终局殿门（随血封演化）',
-    kind: 'inspect',
+    sublabel: '第 5 幕终局 · 需【镇心佛钥】与血封 ≥ 2/3',
+    kind: 'mahavira_gate',
     x: 0.0,
     y: 2.6,
     z: -5.4,
-    interactRadius: 2.8,
-    surfaceDialogue: {
+    interactRadius: 2.9,
+    requiredItems: ['item_zhenxin_key'],
+    requiredBloodSeals: 2,
+    lockedDialogue: {
       speaker: '林小盏',
-      text: '大雄宝殿巍峨殿门压在台阶尽头。门内隐约传来空洞而宏大的低诵，唯有逐一破除古刹血封，这扇门才会真正显露其后的“极乐之梦”。',
+      text: '大雄宝殿巍峨朱红殿门紧闭，门内传来空洞宏大的千人低诵。须先破除两道古刹血封并取得【镇心佛钥】，方可推门直面极乐之梦的真核。',
+      catWarning: '【黑猫预警】黑猫对着紧闭殿门压低身子低吼（需持有【镇心佛钥】且血封 ≥ 2/3）。',
     },
-    spiritDialogue: {
-      speaker: '林小盏（灵视所见）',
-      text: '朱红殿门正随血封破损不断渗出暗红血丝，沉重门扉之后，整座灵佛镇的执念正等待终章清算。',
-    },
+  },
+
+  // ============ 殿 大雄宝殿（第 5 幕终局室内空间） ============
+  {
+    id: 'mahavira_altar_trigger',
+    zoneId: 'zone_2_mahavira_hall',
+    label: '巨型金佛莲台 · 佛前供案',
+    sublabel: '靠近直面“极乐假佛”',
+    kind: 'boss_altar',
+    x: 0.0,
+    y: 1.9,
+    z: -1.8,
+    interactRadius: 3.1,
   },
 ];
 
@@ -621,6 +706,7 @@ export interface GateCheckContext {
   inventoryIds: string[];
   schoolIronGateUnlocked: boolean;
   templeCenserLit: boolean;
+  bloodSeals?: number;
 }
 
 export function evaluateHotspotGate(
@@ -630,14 +716,29 @@ export function evaluateHotspotGate(
   if (hotspot.kind === 'warmth') {
     return 'WARMTH_MEMORY';
   }
+  if (hotspot.kind === 'npc' && hotspot.npcId) {
+    return 'NPC_DIALOGUE';
+  }
+  if (hotspot.kind === 'boss_altar') {
+    return 'BOSS_ALTAR_TRIGGER';
+  }
   if (hotspot.kind === 'npc' || hotspot.kind === 'inspect') {
     return 'DIALOGUE_ONLY';
   }
 
   const reqAct = hotspot.requiredAct ?? 0;
   const reqItems = hotspot.requiredItems ?? [];
+  const reqSeals = hotspot.requiredBloodSeals ?? 0;
   const actMet = ctx.currentAct >= reqAct;
   const itemsMet = reqItems.every((id) => ctx.inventoryIds.includes(id));
+  const sealsMet = (ctx.bloodSeals ?? 0) >= reqSeals;
+
+  if (hotspot.kind === 'mahavira_gate') {
+    if (itemsMet && sealsMet) {
+      return 'MAHAVIRA_HALL_ENTER';
+    }
+    return 'SURFACE_LOCKED';
+  }
 
   if (hotspot.kind === 'iron_gate') {
     if (ctx.schoolIronGateUnlocked) {
@@ -653,7 +754,7 @@ export function evaluateHotspotGate(
     return 'SURFACE_LOCKED';
   }
 
-  if (actMet && itemsMet) {
+  if (actMet && itemsMet && sealsMet) {
     return 'UNLOCKED_INTERACTIVE';
   }
   return 'SURFACE_LOCKED';
