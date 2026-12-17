@@ -244,6 +244,7 @@ export class TownEngine {
     this.dynamicPetResources.forEach((o) => o.dispose()); this.environment.dispose(); this.sunLight.shadow.dispose();
     this.actorImages.cat?.dispose();
     for (const sh of [this.playerShadow, this.catShadow]) { sh.geometry.dispose(); (sh.material as THREE.Material).dispose(); }
+    this.playerGroup.userData.disposeDemo?.();
     this.playerSprite.dispose(); this.catRig.dispose(); this.catFrames.dispose(); this.contactShadowTex.dispose();
     this.assetLoader.dispose(); this.weatherPoints.geometry.dispose(); this.weatherMat.dispose();
     releaseMaterials(); this.renderer.dispose();

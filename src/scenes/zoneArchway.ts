@@ -45,7 +45,7 @@ export function buildArchwayZone(ctx: ZoneBuildContext): ZoneSceneResult {
   // Flickering broken tourist check-in sign
   const signG = k.add(new THREE.Group(), 4.4, 0, -2.1);
   k.cyl(0.06, 0.06, 2.2, 8, new THREE.MeshStandardMaterial({ color: 0x3b4046, metalness: 0.7, roughness: 0.4 }), 0, 1.1, 0, signG);
-  const cTex = createSignboardTexture('灵佛镇打卡点', '网红许愿圣地 · 祈福必灵', 'goldBlack', ctx.maxAnisotropy);
+  const cTex = createSignboardTexture('安乐镇打卡点', '网红许愿圣地 · 祈福必灵', 'goldBlack', ctx.maxAnisotropy);
   const checkinMat = new THREE.MeshStandardMaterial({ map: cTex, emissive: 0xd99e4e, emissiveMap: cTex, emissiveIntensity: 0.45, roughness: 0.35 });
   const cBoard = k.box(1.75, 1.05, 0.14, checkinMat, 0, 1.78, 0.08, signG, true);
   cBoard.rotation.z = -0.07;

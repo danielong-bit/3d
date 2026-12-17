@@ -13,7 +13,7 @@ const ENDING_SCRIPTS: Record<EndingId, { epigraph: string; paragraphs: string[];
     epigraph: '真结局 · 《明灯破梦》',
     paragraphs: [
       '大雄宝殿裂开的金壳化作漫天温暖金尘。百年前那个蜷缩在雨夜廊下、捧着粗茶学写“友”字的生灵，终于卸下了沉重的假佛名相。',
-      '智净法师含笑合十，随最后一道晨钟余响与灵佛镇的民国旧魂一同超度消散；压在山谷之上的百年阴雾，在第一缕朝阳穿透云层时化作清风散尽。',
+      '智净法师含笑合十，随最后一道晨钟余响与安乐镇的民国旧魂一同超度消散；压在山谷之上的百年阴雾，在第一缕朝阳穿透云层时化作清风散尽。',
       '林小盏提着微温的老式黄铜油灯、抱着步履轻快的黑猫，一步步跨出沐浴在晨光中的入镇牌坊。手机信号重新亮起，山外的尘世依旧未知且充满风波——但掌中已然点亮了《明灯传》的第一盏希望之灯。',
     ],
     closingQuote: '“人间有苦更有暖，囚笼绝非极乐。”',
@@ -40,7 +40,7 @@ const ENDING_SCRIPTS: Record<EndingId, { epigraph: string; paragraphs: string[];
     paragraphs: [
       '压在心口的阴雾悄无声息地散开了。天空变得异常明媚湛蓝，失业的焦虑、房租的催促与漂泊的孤苦，全都在一瞬间消失得无影无踪。',
       '油灯灭了，黑猫也不知去向。阳光暖融融地照在青石长街上，街边的茶面香气永远恰到好处，再也没有人争吵、老去或离别。',
-      '镜头缓缓拉远——面色微微青白、嘴角却挂着无比热情而僵硬微笑的林小盏，正站在灵佛镇大街的小摊旁，迎向下一位刚跨过入镇牌坊的迷茫游客，轻声说道：“进来拜拜吧，这里的佛最灵了，留下来就再也不用愁了。”',
+      '镜头缓缓拉远——面色微微青白、嘴角却挂着无比热情而僵硬微笑的林小盏，正站在安乐镇大街的小摊旁，迎向下一位刚跨过入镇牌坊的迷茫游客，轻声说道：“进来拜拜吧，这里的佛最灵了，留下来就再也不用愁了。”',
     ],
     closingQuote: '“再无烦恼的极乐世界，又多了一位微笑的镇民。”',
     themeBg: 'linear-gradient(180deg, rgba(22,12,18,0.55) 0%, rgba(12,7,10,0.95) 72%)',
@@ -104,7 +104,7 @@ export const EndingOverlay: React.FC = () => {
             <div className="flex items-center justify-between border-b border-[#8f7047]/40 pb-3">
               <div>
                 <div className="text-[11px] tracking-[0.22em] text-[#cfa76e]">本次周目勘察志</div>
-                <h2 className="text-[22px] font-bold tracking-[0.16em] text-[#f5e4c7]">灵佛镇探索报告</h2>
+                <h2 className="text-[22px] font-bold tracking-[0.16em] text-[#f5e4c7]">安乐镇探索报告</h2>
               </div>
               <span className={`text-[14px] font-bold ${script.accentText}`}>{metaInfo.badgeText}</span>
             </div>

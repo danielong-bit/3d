@@ -72,7 +72,7 @@ export const SCENE_HOTSPOTS: HotspotDefinition[] = [
   // ⑨ 入镇牌坊
   hs('archway_warmth_stele', 'zone_9_archway', 'warmth', '民国廿一年修路功德残碑', '过去烟火 [1/10] · 随时可查', [-4.2, 1.4, -2.2, 2.4], { warmthMemoryId: 'warmth_01_road_stele' }),
   hs('archway_checkin_board', 'zone_9_archway', 'inspect', '失灵的“网红打卡牌”', '异样物件', [4.4, 1.6, -2.1, 2.3], {
-    surfaceDialogue: dlg('牌坊旁立着一块霓虹灯管早已接触不良的景区打卡牌，歪斜地亮着“极乐灵佛镇 · 许愿必灵”。二维码早被雨雪泡烂。'),
+    surfaceDialogue: dlg('牌坊旁立着一块霓虹灯管早已接触不良的景区打卡牌，歪斜地亮着“极乐安乐镇 · 许愿必灵”。二维码早被雨雪泡烂。'),
     spiritDialogue: dlg('霓虹灯箱背面竟密密麻麻涂满干涸朱砂：“入此坊者，只记生辰，不计归期。”', '林小盏（灵视所见）'),
   }),
   // ① 主要大街 & 小巷

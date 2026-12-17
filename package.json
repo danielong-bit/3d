@@ -2,7 +2,7 @@
   "name": "mingdengzhuan-lingfo",
   "private": true,
   "version": "1.0.0",
-  "description": "《明灯传·极乐之梦》（灵佛镇）— Three.js 真 2.5D 中式民俗悬疑独立游戏",
+  "description": "《明灯传·极乐之梦》安乐镇 · 第一人称雨夜样板",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {

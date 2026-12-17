@@ -58,7 +58,7 @@ export const ScenesTab: React.FC<{
       ) : (
         <div className="py-12 text-center space-y-2">
           <div className="text-[16px] font-semibold text-[#bba582]">尚未踏足此境</div>
-          <p className="text-[12px] text-[#8c785c] break-words">前往灵佛镇对应区域实地探访后，将自动收录该地的表里双界场景考据。</p>
+          <p className="text-[12px] text-[#8c785c] break-words">前往安乐镇对应区域实地探访后，将自动收录该地的表里双界场景考据。</p>
         </div>
       )}
     </aside>

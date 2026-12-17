@@ -36,7 +36,7 @@ export const WORLD_ZONES: ZoneConfig[] = [
   {
     id: 'zone_1_street', codeNumber: '①', name: '主要大街 & 小巷', shortName: '主要大街', compass: '中央核心',
     subtitle: '百草堂 · 赵记茶面 · 诡异贩卖机 · 法线暗墙小巷',
-    description: '灵佛镇最繁华的青石长街。表象灯火通明、商铺林立；唯独夹道暗巷潮湿阴冷，墙缝里藏着解开全镇异象的开端。',
+    description: '安乐镇最繁华的青石长街。表象灯火通明、商铺林立；唯独夹道暗巷潮湿阴冷，墙缝里藏着解开全镇异象的开端。',
     mapX: 545, mapY: 360, has3DScene: true, discoveredByDefault: true, spawn: { x: -5.5, z: 1.8 },
     connections: ['zone_9_archway', 'zone_5_lin_house', 'zone_6_paper_shop', 'zone_3_school', 'zone_2_temple'],
     portals: [
@@ -104,7 +104,7 @@ export const WORLD_ZONES: ZoneConfig[] = [
   {
     id: 'zone_8_graveyard', codeNumber: '⑧', name: '荒山乱葬岗', shortName: '荒山乱葬岗', compass: '东',
     subtitle: '起伏荒坡 · 扭曲枯树 · 白纸灯笼 · 无名木牌 · 旧义庄轮廓',
-    description: '灵佛镇东郊的阴冷荒坡。扭曲枯树下挂着摇曳的白纸灯笼，高低错落的墓碑群旁立着四块手削无名木牌，浓雾深处隐约可见旧义庄轮廓。',
+    description: '安乐镇东郊的阴冷荒坡。扭曲枯树下挂着摇曳的白纸灯笼，高低错落的墓碑群旁立着四块手削无名木牌，浓雾深处隐约可见旧义庄轮廓。',
     mapX: 1120, mapY: 492, has3DScene: true, discoveredByDefault: true, spawn: { x: -8.0, z: 1.4 },
     connections: ['zone_7_pier', 'zone_2_temple'],
     portals: [
@@ -128,7 +128,7 @@ export const WORLD_ZONES: ZoneConfig[] = [
 export const MAHAVIRA_HALL_ZONE: ZoneConfig = {
   id: 'zone_2_mahavira_hall', codeNumber: '殿', name: '大雄宝殿 · 极乐莲台', shortName: '大雄宝殿', compass: '古刹正殿内部',
   subtitle: '朱红殿柱 · 摇曳经幡 · 异变蒲团 · 千手肉佛莲台',
-  description: '密宗古刹最深处的宏伟大雄宝殿。高耸朱红殿柱间经幡无风自摇，穹顶洒落压迫感十足的香火光柱，深处巨型金佛莲台之后藏着整座灵佛镇百年执念的真核。',
+  description: '密宗古刹最深处的宏伟大雄宝殿。高耸朱红殿柱间经幡无风自摇，穹顶洒落压迫感十足的香火光柱，深处巨型金佛莲台之后藏着整座安乐镇百年执念的真核。',
   mapX: 908, mapY: 118, has3DScene: true, discoveredByDefault: false, hiddenUntilUnlocked: true,
   spawn: { x: 0.0, z: 4.8 }, connections: ['zone_2_temple'],
   portals: [p('portal_mahavira_exit', '↓ 退回 ② 古寺内院', 0.0, 6.2, 1.9, 'zone_2_temple', 0.0, -3.2)],

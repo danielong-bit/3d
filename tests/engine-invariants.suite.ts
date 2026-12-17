@@ -47,7 +47,7 @@ export function runEngineInvariants() {
     assert.ok(createLatticeWindowTexture(4, true) instanceof THREE.Texture);
     assert.ok(createLatticeWindowTexture(4, false) instanceof THREE.Texture);
     for (const style of ['goldBlack', 'whiteFuneral', 'crimsonTemple', 'chalkboard'] as const) {
-      assert.ok(createSignboardTexture('灵佛镇', '测试匾额', style, 4) instanceof THREE.Texture);
+      assert.ok(createSignboardTexture('安乐镇', '测试匾额', style, 4) instanceof THREE.Texture);
     }
     assert.ok(createTalismanDecalTexture('镇煞封印') instanceof THREE.Texture);
     assert.ok(createContactShadowTexture() instanceof THREE.Texture);

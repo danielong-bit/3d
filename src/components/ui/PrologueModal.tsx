@@ -28,7 +28,7 @@ export const PrologueModal: React.FC = () => {
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#a88452]/35 bg-[#16100c]">
           <h2 className="text-[19px] font-bold tracking-[0.2em] text-[#ecd7b2]">
-            序章古卷 · 误入灵佛镇
+            序章古卷 · 误入安乐镇
           </h2>
           <button
             type="button"
@@ -60,10 +60,10 @@ export const PrologueModal: React.FC = () => {
           {/* Prologue Backstory */}
           <div className="space-y-3 text-[14px] leading-8 text-[#e7dbc7]">
             <p>
-              连日求职碰壁的深秋雨夜，失业的林小盏抱着收养的黑猫缩在出租屋里，手机屏幕上突然不断弹出一条诡异的同城短视频——“江南秘境灵佛镇，密宗古刹许愿必灵，烦恼尽消，一夜极乐”。
+              连日求职碰壁的深秋雨夜，失业的林小盏抱着收养的黑猫缩在出租屋里，手机屏幕上突然不断弹出一条诡异的同城短视频——“江南秘境安乐镇，密宗古刹许愿必灵，烦恼尽消，一夜极乐”。
             </p>
             <p>
-              鬼使神差之下，她提着外婆遗留的祖传老式黄铜油灯、抱起黑猫循着定位来到山雾深处的灵佛镇。可就在踏过西南【⑨ 入镇牌坊】的刹那，背后浓雾骤然凝成死墙封死归路；手机信号彻底断绝，长街虽挂满红灯、笑脸迎客，可每当借黑猫双瞳开启【灵视】，便见朱符压墙、镇民神魂虚耗畸变，而街角那些温热鲜活的民国旧物，竟全停笔于近百年前的冬月……
+              鬼使神差之下，她提着外婆遗留的祖传老式黄铜油灯、抱起黑猫循着定位来到山雾深处的安乐镇。可就在踏过西南【⑨ 入镇牌坊】的刹那，背后浓雾骤然凝成死墙封死归路；手机信号彻底断绝，长街虽挂满红灯、笑脸迎客，可每当借黑猫双瞳开启【灵视】，便见朱符压墙、镇民神魂虚耗畸变，而街角那些温热鲜活的民国旧物，竟全停笔于近百年前的冬月……
             </p>
           </div>
 
@@ -84,7 +84,7 @@ export const PrologueModal: React.FC = () => {
               <div><strong className="font-mono-num text-[#ebd09c]">WASD / Shift</strong> — 2.5D 立体漫步与轻跑</div>
               <div><strong className="font-mono-num text-[#ebd09c]">E / 空格</strong> — 对话、调查烟火、解谜与跨区</div>
               <div><strong className="font-mono-num text-[#ebd09c]">Q</strong> — 切换【表世界 ⇄ 黑猫灵视】（特写与对话通用）</div>
-              <div><strong className="font-mono-num text-[#ebd09c]">M</strong> — 打开《灵佛镇·全域城镇舆图》传送</div>
+              <div><strong className="font-mono-num text-[#ebd09c]">M</strong> — 打开《安乐镇·全域城镇舆图》传送</div>
               <div><strong className="font-mono-num text-[#ebd09c]">I</strong> — 打开双页背包（消耗品 / 任务道具）</div>
               <div><strong className="font-mono-num text-[#ebd09c]">C</strong> — 打开林小盏 7 部位引线装备界面</div>
               <div><strong className="font-mono-num text-[#ebd09c]">B</strong> — 打开三合一图鉴（场景 / 角色三态 / 烟火志）</div>

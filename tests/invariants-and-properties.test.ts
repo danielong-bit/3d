@@ -19,4 +19,7 @@ runStateInvariants();
 runSaveInvariants();
 runWorldInvariants();
 
+const { runVisualInvariants } = await import('./visual.suite');
+runVisualInvariants();
+
 reportAndExit();

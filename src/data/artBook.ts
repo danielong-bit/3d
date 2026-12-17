@@ -52,7 +52,7 @@ export async function readImage(value:unknown){
 }
 export async function parseBundle(value:unknown){
   const file=value as ReturnType<typeof bundle>;
-  if(file?.format!=='lingfo-art-1'||!Array.isArray(file.assets))throw Error('请选择灵佛镇素材包');
+  if(file?.format!=='lingfo-art-1'||!Array.isArray(file.assets))throw Error('请选择安乐镇素材包');
   const result:Pictures={};
   for(const row of file.assets){
     if(row.image&&artBook.some(a=>a.key===row.key))result[row.key]=await readImage(row.image)

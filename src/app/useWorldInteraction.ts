@@ -74,7 +74,7 @@ export function useWorldInteraction({
       soundManager.playPaperRustle();
       const poster = NOTICE_BOARD_POSTERS[Math.floor(Math.random() * NOTICE_BOARD_POSTERS.length)];
       showDialogue({
-        speaker: '灵佛镇街道公告栏',
+        speaker: '安乐镇街道公告栏',
         text: cur.isSpiritVision ? poster.spirit : poster.surface,
         isSpiritTruth: cur.isSpiritVision,
       });

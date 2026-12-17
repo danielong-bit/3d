@@ -71,7 +71,7 @@ export function TitleScreen(){
     window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)
   });
   return <section className={'night '+(ghost?'haunted':'')} aria-label="明灯传·极乐之梦">
-    <img className="quay" src={backdrop} alt="灵佛镇雨夜"/><Rain/>
+    <img className="quay" src={backdrop} alt="安乐镇雨夜"/><Rain/>
     {ghost&&<img className="apparition" alt="" src={picture('ui/ghost',apparition)}/>}
     <div className="ink"/>
     <div className="title-tools">

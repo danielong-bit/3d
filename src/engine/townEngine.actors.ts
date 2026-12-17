@@ -1,3 +1,4 @@
+import { attachLocalDemo } from './localDemo';
 import * as THREE from 'three';
 import type { HotspotDefinition } from '../data/questsAndGates';
 import type { WalkPortal } from '../data/worldMap';
@@ -31,6 +32,7 @@ export function createActorRigs(
   oilLampLight.castShadow = false;
   oilLampLight.position.set(0.35, 1.12, 0.45);
   playerGroup.add(playerSprite.mesh, playerShadow, oilLampLight);
+  attachLocalDemo(playerGroup, playerSprite.mesh);
 
   const catRig = createPixelBillboard(catTex, 0.76, 0.64);
   const catShadow = createAntiZFightShadow(shadowTex, 0.68, 0.34, 0.62);
@@ -142,6 +144,8 @@ export function stepPlayerCatAndCamera(c: ActorStepContext) {
     delta: dt,
     petBend: bend,
   });
+
+  c.playerGroup.userData.updateDemo?.(dt, moving, running, s.facingX, s.facingZ);
 
   // 4. Oil Lamp dynamic illumination (the single warm PointLight cutting through the dark fog!)
   c.oilLampLight.position.set(s.facingX * 0.35, 1.15, s.facingZ * 0.35);

@@ -33,7 +33,7 @@ export const ASSET_REGISTRY = {
       externalUrl: './assets/ui/title_backdrop.png',
       generatedUrl: LIN_KEY_ART,
       fallbackKey: 'scene_zone_9_archway_spirit',
-      label: '明灯传·灵佛镇雨夜持灯图',
+      label: '明灯传·安乐镇雨夜持灯图',
     };
   },
 

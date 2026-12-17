@@ -30,7 +30,7 @@ export const DevConsole: React.FC<{ engine: TownEngine | null }> = ({ engine }) 
         onWheel={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-[#8f7047]/45 bg-[#1b140e]">
-          <span className="font-semibold tracking-wider text-[#f0d090]">灵佛镇 · 开发者控制台 [F9 / ~]</span>
+          <span className="font-semibold tracking-wider text-[#f0d090]">安乐镇 · 开发者控制台 [F9 / ~]</span>
           <button type="button" onClick={() => dispatch({ type: 'TOGGLE_DEBUG_PANEL' })} className="p-1 text-[#bfa783] hover:text-white cursor-pointer" aria-label="关闭开发者控制台">
             <X className="w-4 h-4" />
           </button>

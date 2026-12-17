@@ -8,7 +8,7 @@ import type { ZoneSceneResult } from '../scenes/types';
 
 type Facade = [string, string, number, number, number, number, number];
 const buildings: Partial<Record<ZoneId, Facade[]>> = {
-  zone_9_archway: [['archway_main', '靈佛鎮', 0, -2.47, 9.7, 6.6, 0]],
+  zone_9_archway: [['archway_main', '安乐镇', 0, -2.47, 9.7, 6.6, 0]],
   zone_1_street: [['street_baicaotang', '百草堂', -7.6, -3.52, 6.7, 5.6, .15],
     ['street_noodle_shop', '趙記茶麵', -1.3, -3.52, 5.8, 5.1, .15]],
   zone_3_school: [['school_main_building', '靈佛小學', 1.5, -3.52, 15.8, 7, 0]],

@@ -86,7 +86,7 @@ export const MysteryHouseMonkPuzzle: React.FC<MysteryHouseMonkPuzzleProps> = ({ 
         sealNumber: 1,
         title: '血封破除 · 壹 / 叁',
         subtitle: '智净残经现世 · 极乐虚妄初裂',
-        consequence: '灵佛镇天色骤暗，漫天飘落阴冷黑灰；镇北②密宗古刹大雄宝殿演化至第一阶段（荒芜落灰），第 4 幕正式开启！',
+        consequence: '安乐镇天色骤暗，漫天飘落阴冷黑灰；镇北②密宗古刹大雄宝殿演化至第一阶段（荒芜落灰），第 4 幕正式开启！',
       },
     });
     closeOverlay();

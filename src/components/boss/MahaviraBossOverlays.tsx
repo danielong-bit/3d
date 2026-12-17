@@ -192,7 +192,7 @@ export const BossDebateModal: React.FC<{
                     </div>
                   )}
                   <button type="button" onClick={() => { soundManager.playBossShockwave(); soundManager.playTempleBell(true); onCompleteSeal3AndEnd('normal_burn'); }} className="w-full px-4 py-3 text-left bg-[#2a1512] hover:bg-[#3c1c17] border border-[#c76450]/75 text-[#f7dcd4] text-[13px] leading-relaxed rounded-[4px] cursor-pointer">
-                    <strong className="text-[#f5a894]">【强行焚毁佛腹核心，暴力逃生】</strong>以老式油灯引燃佛腹执念，趁大雄宝殿崩塌之际冲出灵佛镇！
+                    <strong className="text-[#f5a894]">【强行焚毁佛腹核心，暴力逃生】</strong>以老式油灯引燃佛腹执念，趁大雄宝殿崩塌之际冲出安乐镇！
                   </button>
                 </>
               )}

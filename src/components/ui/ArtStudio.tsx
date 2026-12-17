@@ -61,9 +61,9 @@ export function ArtStudio({close}:{close:()=>void}){
     window.setTimeout(()=>URL.revokeObjectURL(url),30000);
     tell('已导出素材清单与全部自定义图。内置资源随游戏提供。');
   }
-  return createPortal(<dialog className="art-studio" ref={modal} aria-label="灵佛镇素材册" onCancel={e=>{e.preventDefault();confirmExit?ask(false):exit()}} onKeyDown={e=>{if(e.code==='F8'&&!e.repeat){e.preventDefault();e.stopPropagation();exit()}}}>
+  return createPortal(<dialog className="art-studio" ref={modal} aria-label="安乐镇素材册" onCancel={e=>{e.preventDefault();confirmExit?ask(false):exit()}} onKeyDown={e=>{if(e.code==='F8'&&!e.repeat){e.preventDefault();e.stopPropagation();exit()}}}>
     <input ref={input} type="file" hidden onChange={e=>load(e.target.files?.[0],target.current)}/>
-    <header><PackageOpen/><h2>灵佛镇素材册</h2><small>{count} 张自定义图</small>
+    <header><PackageOpen/><h2>安乐镇素材册</h2><small>{count} 张自定义图</small>
       <input placeholder="搜索全部名称或文件名" type="search" value={search} onChange={e=>find(e.target.value)}/>
       <button aria-label="关闭素材册" onClick={exit}><X size={17}/></button>
     </header>

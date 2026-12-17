@@ -1,6 +1,6 @@
 {
   "name": "明灯传·极乐之梦",
-  "description": "中式民俗悬疑 2.5D 独立游戏《明灯传·极乐之梦》（灵佛镇）——基于 Three.js 真 3D 立体空间、像素锐利人物与黑猫灵视机制。",
+  "description": "《明灯传·极乐之梦》安乐镇 · 第一人称雨夜样板",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"

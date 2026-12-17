@@ -75,11 +75,11 @@ export const TownMapModal: React.FC<{ engine?: TownEngine | null }> = ({ engine 
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/78 p-4 md:p-6 pointer-events-auto" role="dialog" aria-label="灵佛镇·全域城镇舆图">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/78 p-4 md:p-6 pointer-events-auto" role="dialog" aria-label="安乐镇·全域城镇舆图">
       <div className="parchment-scroll relative w-full max-w-[1140px] h-[min(740px,90vh)] flex flex-col overflow-hidden rounded-[6px]">
         <div className="flex items-center justify-between gap-6 px-6 py-4 border-b border-[#a88452]/35 bg-[#16100c]">
           <div className="flex items-baseline gap-4 min-w-0">
-            <h2 className="text-[20px] font-bold tracking-[0.2em] text-[#ecd7b2] whitespace-nowrap">灵佛镇·全域城镇舆图</h2>
+            <h2 className="text-[20px] font-bold tracking-[0.2em] text-[#ecd7b2] whitespace-nowrap">安乐镇·全域城镇舆图</h2>
             <span className="text-[12px] text-[#a68f6f] whitespace-nowrap hidden sm:inline">
               探索度 <strong className="font-mono-num text-[#dfc086]">{discoveredCount}/{WORLD_ZONES.length}</strong>
               <span className="mx-2 text-[#5c4b36]">·</span>第 <strong className="font-mono-num text-[#dfc086]">{state.currentAct}</strong> 幕
