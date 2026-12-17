@@ -5,7 +5,7 @@ import {Volume2, VolumeX, Eye, EyeOff} from 'lucide-react';
 import {useGameStore} from '../../store/gameStore';
 import {loadProgressSave,formatSaveTimestamp} from '../../store/saveManager';
 import {soundManager as sound} from '../../engine/soundManager';
-import street from '../../assets/street.png';
+import {LIN_KEY_ART_URL} from '../../engine/chromaKey.utils';
 import apparition from '../../assets/images/boss_thousand_arm_buddha_1797410828676.jpg';
 
 export function Rain(){
@@ -14,7 +14,7 @@ export function Rain(){
 
 export function TitleScreen(){
   const {state,dispatch,openOverlay}=useGameStore();
-  const [backdrop,setBackdrop]=useState(picture('ui/title_backdrop',street));
+  const [backdrop,setBackdrop]=useState(picture('ui/title_backdrop',LIN_KEY_ART_URL));
   useEffect(()=>{
     if(picture('ui/title_backdrop')||'lingfoArt' in globalThis)return;
     const img=new Image();

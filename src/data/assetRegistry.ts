@@ -16,7 +16,7 @@ export interface AssetEntry {
 }
 
 import LIN_BUST_GENERATED from '../assets/lin.png';
-import LIN_FULLBODY_GENERATED from '../assets/full.png';
+import LIN_FULLBODY_SINGLE from '../assets/full.png';
 import NPC_ZHIJING_GENERATED from '../assets/images/npc_zhijing_monk_1797409869306.jpg';
 import NPC_SUN_PAPER_GENERATED from '../assets/images/npc_paper_boss_sun_1797409870031.jpg';
 import SCENE_ALLEY_GENERATED from '../assets/images/paper_bride_alley_wall_1797408162289.jpg';
@@ -25,13 +25,15 @@ import TITLE_BACKDROP_GENERATED from '../assets/images/title_lingfo_archway_rain
 import BOSS_BUDDHA_GENERATED from '../assets/images/boss_thousand_arm_buddha_1797410828676.jpg';
 import ENDING_DAWN_GENERATED from '../assets/images/ending_dawn_lantern_1797410827313.jpg';
 
+const LIN_KEY_ART = '/assets/aistudio/image_b3c7bd45.png';
+
 export const ASSET_REGISTRY = {
   titleBackdrop(): AssetEntry {
     return {
       externalUrl: './assets/ui/title_backdrop.png',
-      generatedUrl: TITLE_BACKDROP_GENERATED,
+      generatedUrl: LIN_KEY_ART,
       fallbackKey: 'scene_zone_9_archway_spirit',
-      label: '明灯传·灵佛镇雨夜牌坊',
+      label: '明灯传·灵佛镇雨夜持灯图',
     };
   },
 
@@ -70,7 +72,7 @@ export const ASSET_REGISTRY = {
   linFullBody(): AssetEntry {
     return {
       externalUrl: './assets/portraits/lin_xiaozhan_fullbody.png',
-      generatedUrl: LIN_FULLBODY_GENERATED,
+      generatedUrl: LIN_FULLBODY_SINGLE,
       fallbackKey: 'lin_fullbody',
       label: '林小盏全身立绘',
     };

@@ -1,5 +1,6 @@
 import React from 'react';
 import { useGameStore } from '../../store/gameStore';
+import { AntiqueScrollPanel } from './AntiqueScrollPanel';
 
 export const DialogueBox: React.FC = () => {
   const { state, showDialogue } = useGameStore();
@@ -13,12 +14,10 @@ export const DialogueBox: React.FC = () => {
       role="dialog"
       aria-label={speaker}
     >
-      <div
+      <AntiqueScrollPanel
         onClick={() => showDialogue(null)}
-        className={`px-6 py-4 cursor-pointer transition-colors ${
-          isCatWarning || isSpiritTruth ? 'bronze-panel-crimson' : 'bronze-panel'
-        }`}
-        style={{ borderRadius: '4px' }}
+        variant={isCatWarning || isSpiritTruth ? 'crimson' : 'bronze'}
+        className="px-6 py-4 cursor-pointer transition-colors"
       >
         <div className="flex items-center justify-between gap-4 mb-2">
           <h3
@@ -40,7 +39,7 @@ export const DialogueBox: React.FC = () => {
             {secondaryNote}
           </p>
         )}
-      </div>
+      </AntiqueScrollPanel>
     </div>
   );
 };

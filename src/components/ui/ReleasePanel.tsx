@@ -7,8 +7,20 @@ import {SCENE_HOTSPOTS} from '../../data/questsAndGates';
 import {ENDING_CATALOG} from '../../store/saveManager';
 import {PUZZLE_META} from '../paperBride/PaperBrideModal';
 
-const slots={facade:'当前区域建筑切片',ground:'地面石板贴图',player:'林小盏',cat:'黑猫',ui:'青铜暗木边框'};
+const slots={
+  sky_sunny:'360° 晴天天空球',
+  sky_rain:'360° 雨天天空球',
+  sky_spirit:'360° 灵视天空球',
+  horizon_town:'360° 中远景古镇画卷',
+  horizon_mountains:'360° 极远景远山画卷',
+  player:'林小盏',
+  cat:'黑猫',
+  facade:'当前区域建筑切片',
+  ground:'地面石板贴图',
+  ui:'青铜暗木边框',
+};
 type Slot=keyof typeof slots;
+const ENV_SLOTS=new Set<Slot>(['sky_sunny','sky_rain','sky_spirit','horizon_town','horizon_mountains']);
 interface Props{engine:TownEngine|null}
 function checkData(){
   const zones=Object.values(ZONE_BY_ID);
@@ -28,7 +40,7 @@ export function ReleasePanel({engine}:Props){
   return <div className="release">
     <button onClick={()=>run(checkData())}>发行自检</button>
     {checks&&<div role="status">{checks.map(([name,ok])=><p key={name} style={{color:ok?'#aedf94':'#ff7575'}}>{ok?'✓':'×'}　{name}</p>)}<p>{info?.fps} FPS　几何体 {info?.geometries}　纹理 {info?.textures}</p></div>}
-    <details><summary>素材热替换测试</summary>
+    <details open><summary>360° 天空 / 远景 / 角色素材热替换</summary>
       {(Object.keys(slots) as Slot[]).map(key=><AssetSlot key={key} kind={key} engine={engine}/>)}
     </details>
   </div>
@@ -37,6 +49,7 @@ function AssetSlot({engine,kind}:Props&{kind:Slot}){
   const url=useRef('');
   const [scale,size]=useState(1),[dy,offset]=useState(0);
   const [name,setName]=useState('');
+  const isEnv=ENV_SLOTS.has(kind);
   function apply(src:string,s=scale,y=dy){
     if(kind==='ui') document.documentElement.style.setProperty('--frame',src?'url("'+src+'") 24 / 12px stretch':'none');
     else engine?.previewAsset(kind,src,s,y);
@@ -50,8 +63,8 @@ function AssetSlot({engine,kind}:Props&{kind:Slot}){
   return <div className="slot">
     <label onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();load(e.dataTransfer.files[0])}}>{slots[kind]}　{ name||'拖入 / 选择' }
     <input hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>load(e.target.files?.[0])}/></label>
-    {kind!=='ui'&&<div>缩放 <input type="range" min=".25" max="3" step=".05" value={scale} onChange={e=>{size(+e.target.value);apply(url.current,+e.target.value)}}/> {scale.toFixed(2)}</div>}
-    {kind!=='ground'&&kind!=='ui'&&<div>贴地 <input type="range" min="-2" max="2" step=".05" value={dy} onChange={e=>{offset(+e.target.value);apply(url.current,scale,+e.target.value)}}/> {dy.toFixed(2)}</div>}
+    {!isEnv&&kind!=='ui'&&<div>缩放 <input type="range" min=".25" max="3" step=".05" value={scale} onChange={e=>{size(+e.target.value);apply(url.current,+e.target.value)}}/> {scale.toFixed(2)}</div>}
+    {!isEnv&&kind!=='ground'&&kind!=='ui'&&<div>贴地 <input type="range" min="-2" max="2" step=".05" value={dy} onChange={e=>{offset(+e.target.value);apply(url.current,scale,+e.target.value)}}/> {dy.toFixed(2)}</div>}
     <button onClick={()=>{apply('',1,0);url.current='';size(1);offset(0);setName('')}}>还原</button>
   </div>
 }

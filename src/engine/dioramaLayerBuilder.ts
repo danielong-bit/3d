@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {picture,assetKey} from '../data/artBook';
 import {rainSurface} from './rainSurface';
 import {ridge,mistTexture} from './riverMist';
+import {buildPerimeterEnclosure} from './dioramaEnclosure.utils';
 import type { ZoneId } from '../data/worldMap';
 import type { ZoneSceneResult } from '../scenes/types';
 
@@ -40,10 +41,12 @@ export function buildDiorama(zone:ZoneSceneResult,id:ZoneId) {
   }
   const base=import.meta.env.BASE_URL+'assets/diorama/';
   const seed=Number(id.split('_')[1])||1;
-  const far=layer(new THREE.MeshBasicMaterial({map:keep(ridge(true,seed)),fog:false,toneMapped:false}),76,18,0,-19,-2.8);
-  const near=layer(new THREE.MeshBasicMaterial({map:keep(ridge(false,seed)),fog:false,toneMapped:false,transparent:true,alphaTest:.06}),59,14,0,-13,-2.35);
+  const enclosure=buildPerimeterEnclosure(zone,id,seed);
+  root.add(enclosure.group);
+  const far=layer(new THREE.MeshBasicMaterial({map:keep(ridge(true,seed)),fog:false,toneMapped:false}),144,24,0,-24,-3.2);
+  const near=layer(new THREE.MeshBasicMaterial({map:keep(ridge(false,seed)),fog:false,toneMapped:false,transparent:true,alphaTest:.06}),118,18,0,-16.5,-2.5);
   const bank=keep(mistTexture());
-  const mist=[-10,-5.75].map((z,i)=>layer(new THREE.MeshBasicMaterial({map:bank,transparent:true,depthWrite:false,fog:false,opacity:.3}),55,5.6-i,0,z,-1.15));
+  const mist=[-11.5,-6.2].map((z,i)=>layer(new THREE.MeshBasicMaterial({map:bank,transparent:true,depthWrite:false,fog:false,opacity:.32}),96,6.4-i,0,z,-1.0));
   const entries=(buildings[id]??[]).map(([name,,x,z,w,h,y])=>{
     const mat=new THREE.MeshStandardMaterial({alphaTest:.5,transparent:true,roughness:.83,emissive:0x111016});
     const mesh=layer(mat,w,h,x,z,y);
@@ -109,6 +112,7 @@ export function buildDiorama(zone:ZoneSceneResult,id:ZoneId) {
     },
     update(dt:number,time:number,player:THREE.Vector3,camera:THREE.Camera,lotus:boolean,cat:THREE.Vector3,rain:boolean,spirit:boolean){
       drips(time,rain);
+      enclosure.update(time,rain,spirit);
       far.material.color.setHex(spirit?0x842b36:rain?0xbdd6f4:0xfff1dc);
       near.material.color.setHex(spirit?0x973444:0xffffff);
       mist.forEach((strip,i)=>{
@@ -131,6 +135,6 @@ export function buildDiorama(zone:ZoneSceneResult,id:ZoneId) {
       flower.visible=lotus;
       flower.position.set(-.65+.3*Math.sin(time*.4),-.27+.035*Math.sin(time*1.5),-4.4);
     },
-    dispose(){dead=true;textures.forEach(t=>t.dispose());textures.clear()},
+    dispose(){dead=true;enclosure.dispose();textures.forEach(t=>t.dispose());textures.clear()},
   };
 }

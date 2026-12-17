@@ -1,315 +1,117 @@
-import { tiledRoof } from './craft';
 import * as THREE from 'three';
-import { ZoneBuildContext, ZoneSceneResult, LanternRig, NpcBillboardRig } from './types';
-import {
-  createBrickWallTextures,
-  createFlagstoneTextures,
-  createLatticeWindowTexture,
-  createRoofTileTexture,
-  createSignboardTexture,
-  createTalismanDecalTexture,
-  createWoodTexture,
-} from '../engine/proceduralTextures';
-import {
-  SharedArchMaterials,
+import { tiledRoof } from './craft';
+import { ZoneBuildContext, ZoneSceneResult } from './types';
+import { createCanalWaterTextures, createFlagstoneTextures, createLatticeWindowTexture } from '../engine/proceduralTextures';
+import { createZoneKit, disposeZoneGroup } from './archBuilders';
 
-  createHotspotMarker,
-  createLantern,
-  createStylizedTree,
-} from './archBuilders';
-
-/**
- * ⑦ 码头渡口（东南）
- * - 青雾水巷运河 dark reflective water
- * - Wooden pile jetty / trestle bridge extending along the waterfront
- * - Moored traditional black-awning wooden boat (乌篷木舟) gently bobbing on water
- * - Dim yellow old ticket booth (昏黄旧售票亭)
- * - Dual-state pixel NPC: Boatman Lao Jiang (船夫老蒋)
- */
 export function buildPierZone(ctx: ZoneBuildContext): ZoneSceneResult {
-  const group = new THREE.Group();
-  const wetMaterials: THREE.MeshStandardMaterial[] = [];
-  const spiritOnlyObjects: THREE.Object3D[] = [];
-  const lanterns: LanternRig[] = [];
-  const npcBillboards: NpcBillboardRig[] = [];
-  const disposables: Array<{ dispose: () => void }> = [];
+  const k = createZoneKit(ctx);
 
-  const greyBrickTex = createBrickWallTextures(ctx.maxAnisotropy, 'grey');
-  const flagstoneTex = createFlagstoneTextures(ctx.maxAnisotropy);
-  flagstoneTex.map.repeat.set(14, 5);
-  flagstoneTex.bumpMap?.repeat.set(14, 5);
-  flagstoneTex.roughnessMap?.repeat.set(14, 5);
-
-  const roofTex = createRoofTileTexture(ctx.maxAnisotropy);
-  const darkWoodTex = createWoodTexture(ctx.maxAnisotropy, 'dark');
-  const redWoodTex = createWoodTexture(ctx.maxAnisotropy, 'lacquerRed');
-
-  const mats: SharedArchMaterials = {
-    greyBrick: new THREE.MeshStandardMaterial({ map: greyBrickTex.map, roughness: 0.88 }),
-    plasterWall: new THREE.MeshStandardMaterial({ color: 0xbeb7a8, roughness: 0.9 }),
-    templeRedWall: new THREE.MeshStandardMaterial({ color: 0x6b241d, roughness: 0.85 }),
-    stonePlinth: new THREE.MeshStandardMaterial({ color: 0x4b5158, roughness: 0.85 }),
-    darkWood: new THREE.MeshStandardMaterial({ map: darkWoodTex, roughness: 0.78 }),
-    lacquerRedWood: new THREE.MeshStandardMaterial({ map: redWoodTex, roughness: 0.6 }),
-    roofTile: new THREE.MeshStandardMaterial({ map: roofTex.map, roughness: 0.62 }),
-    warmWindow: new THREE.MeshStandardMaterial({
-      color: 0xe6b45a,
-      emissive: new THREE.Color(0xd99b3a),
-      emissiveIntensity: 0.85,
-      roughness: 0.4,
-    }),
-    dimWindow: new THREE.MeshStandardMaterial({ color: 0x4b5a60 }),
-    bronzeMetal: new THREE.MeshStandardMaterial({ color: 0x8f7242, roughness: 0.35, metalness: 0.8 }),
-  };
-
-  // Canal Water stretching behind the wooden pier
-  const waterMat = new THREE.MeshStandardMaterial({
-    color: 0x15252c,
-    emissive: new THREE.Color(0x0a1419),
-    roughness: 0.14,
-    metalness: 0.52,
-  });
-  // Broken bands of lantern light on the canal.
-  const waveCanvas=document.createElement('canvas'); waveCanvas.width=1024;waveCanvas.height=256;
-  const waves=waveCanvas.getContext('2d')!;
-  waves.fillStyle='#0b2030';waves.fillRect(0,0,1024,256);
-  for(let i=0;i<12000;i++){
-    const x=(i*3023)%1024,y=(i*733.73)%256;
-    waves.fillStyle=Math.sin(x*.043+y*.039)>.94&&i%4===0?'#ffa655a8':i%2?'#59829f40':'#070f2233';
-    waves.fillRect(x+Math.sin(y*3)*3,y,2+i%18,1.3);
-  }
-  const wave=new THREE.CanvasTexture(waveCanvas);wave.colorSpace=THREE.SRGBColorSpace;
-  wave.wrapS=wave.wrapT=THREE.RepeatWrapping;wave.repeat.set(3,4);
-  waterMat.emissiveMap=wave;waterMat.emissive.setHex(0xffffff);waterMat.bumpMap=wave;waterMat.bumpScale=.07;
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(60, 28), waterMat);
+  // Fast procedural canal water (replaces slow 12,000-fillRect canvas loop!)
+  const wTex = createCanalWaterTextures(ctx.maxAnisotropy);
+  wTex.map.repeat.set(8, 4); wTex.normalMap?.repeat.set(8, 4);
+  const waterMat = new THREE.MeshStandardMaterial({ map: wTex.map, normalMap: wTex.normalMap, normalScale: new THREE.Vector2(0.85, 0.85), color: 0x15252c, emissive: 0x0a1419, roughness: 0.14, metalness: 0.52 });
+  const water = k.add(new THREE.Mesh(new THREE.PlaneGeometry(60, 28), waterMat), 0, -0.38, -8.5);
   water.rotation.x = -Math.PI / 2;
-  water.position.set(0, -0.38, -8.5);
-  group.add(water);
 
-  // Stone bank & timber plank wharf (木桩栈桥)
-  const dockMat = new THREE.MeshStandardMaterial({
-    map: flagstoneTex.map,
-    bumpMap: flagstoneTex.bumpMap,
-    bumpScale: 0.06,
-    roughnessMap: flagstoneTex.roughnessMap,
-    roughness: 0.76,
-    metalness: 0.1,
-  });
-  wetMaterials.push(dockMat);
+  const fl = createFlagstoneTextures(ctx.maxAnisotropy);
+  for (const t of [fl.map, fl.bumpMap, fl.roughnessMap]) t?.repeat.set(14, 5);
+  const dockMat = new THREE.MeshStandardMaterial({ map: fl.map, bumpMap: fl.bumpMap, bumpScale: 0.06, roughnessMap: fl.roughnessMap, roughness: 0.76, metalness: 0.1 });
+  k.wetMaterials.push(dockMat);
+  k.box(36, 1.2, 8.2, dockMat, 0, -0.6, 2.2, k.group, false, true);
 
-  const embankment = new THREE.Mesh(new THREE.BoxGeometry(36, 1.2, 8.2), dockMat);
-  embankment.position.set(0, -0.6, 2.2);
-  embankment.receiveShadow = true;
-  group.add(embankment);
-
-  // Projecting wooden pile jetty platform
-  const planks=new THREE.InstancedMesh(new THREE.BoxGeometry(.317,.22,3.6),mats.darkWood,44);
-  for(let i=0;i<44;i++){
-    planks.setMatrixAt(i,new THREE.Matrix4().makeTranslation(-5.92+i*.328,-.058+.007*Math.sin(i*7),-2.5));
-    planks.setColorAt(i,new THREE.Color().setScalar(.72+.11*(i%6)));
+  // Instanced timber plank wharf + hemp ropes + mooring piles
+  const planks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.317, 0.22, 3.6), k.mats.darkWood, 44);
+  const mtx = new THREE.Matrix4(), col = new THREE.Color();
+  for (let i = 0; i < 44; i++) {
+    planks.setMatrixAt(i, mtx.makeTranslation(-5.92 + i * 0.328, -0.058 + 0.007 * Math.sin(i * 7), -2.5));
+    planks.setColorAt(i, col.setScalar(0.72 + 0.11 * (i % 6)));
   }
-  planks.receiveShadow=true;planks.castShadow=true;group.add(planks);
-  const hemp=new THREE.MeshStandardMaterial({color:0x86694a,roughness:.88});
-  for(const x of [-11.1,-9.4,-7.7,-6,8.4,10.1,11.8]){
-    const post=new THREE.Mesh(new THREE.CylinderGeometry(.09,.13,2.4,10),mats.darkWood);
-    post.position.set(x,-.24,-1.96);group.add(post);
-    for(let i=0;i<3;i++){
-      const tie=new THREE.Mesh(new THREE.TorusGeometry(.105,.022,5,12),hemp);
-      tie.rotation.x=1.57;tie.position.set(x,.59+i*.042,-1.96);group.add(tie);
+  planks.receiveShadow = planks.castShadow = true;
+  k.group.add(planks);
+
+  const hemp = new THREE.MeshStandardMaterial({ color: 0x86694a, roughness: 0.88 });
+  for (const x of [-11.1, -9.4, -7.7, -6, 8.4, 10.1, 11.8]) {
+    k.cyl(0.09, 0.13, 2.4, 10, k.mats.darkWood, x, -0.24, -1.96);
+    for (let i = 0; i < 3; i++) {
+      const tie = k.add(new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.022, 5, 12), hemp), x, 0.59 + i * 0.042, -1.96);
+      tie.rotation.x = 1.57;
     }
-    if(x!==-6&&x!==11.8){
-      const rope=new THREE.QuadraticBezierCurve3(new THREE.Vector3(x,.64,-1.96),new THREE.Vector3(x+.85,.18,-1.92),new THREE.Vector3(x+1.7,.64,-1.96));
-      group.add(new THREE.Mesh(new THREE.TubeGeometry(rope,10,.026,6,false),hemp));
+    if (x !== -6 && x !== 11.8) {
+      const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(x, 0.64, -1.96), new THREE.Vector3(x + 0.85, 0.18, -1.92), new THREE.Vector3(x + 1.7, 0.64, -1.96));
+      k.group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.026, 6, false), hemp));
     }
   }
+  for (let px = -4.8; px <= 7.8; px += 2.1) k.cyl(0.14, 0.16, 2.4, 8, k.mats.darkWood, px, -0.4, -4.1, k.group, true);
 
-  // Timber mooring piles submerged in canal water
-  for (let px = -4.8; px <= 7.8; px += 2.1) {
-    const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 2.4, 8), mats.darkWood);
-    pile.position.set(px, -0.4, -4.1);
-    pile.castShadow = true;
-    group.add(pile);
+  // Moored black-awning wooden boat
+  const boat = k.add(new THREE.Group(), 3.2, -0.25, -5.8);
+  k.box(4.4, 0.48, 1.38, k.mats.darkWood, 0, 0, 0, boat, true);
+  for (const bx of [-2.4, 2.4]) {
+    const prow = k.add(new THREE.Mesh(new THREE.ConeGeometry(0.68, 1.0, 4), k.mats.darkWood), bx, 0.12, 0, boat);
+    prow.rotation.set(0, Math.PI / 4, bx > 0 ? -Math.PI / 2 : Math.PI / 2);
   }
-
-  // ====== Moored Black-Awning Wooden Boat (泊岸乌篷木舟) ======
-  const boat = new THREE.Group();
-  boat.position.set(3.2, -.25, -5.8);
-
-  const hull = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.48, 1.38), mats.darkWood);
-  hull.castShadow = true;
-  boat.add(hull);
-
-  // Tapered bow & stern prows
-  [-2.4, 2.4].forEach((bx) => {
-    const prow = new THREE.Mesh(new THREE.ConeGeometry(0.68, 1.0, 4), mats.darkWood);
-    prow.rotation.z = bx > 0 ? -Math.PI / 2 : Math.PI / 2;
-    prow.rotation.y = Math.PI / 4;
-    prow.position.set(bx, 0.12, 0);
-    boat.add(prow);
-  });
-
-  // Arched bamboo-woven black awning canopy (乌篷)
-  const awningMat = new THREE.MeshStandardMaterial({ color: 0x1e1d20, roughness: 0.92 });
-  const awning = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.76, 0.76, 2.2, 10, 1, false, 0, Math.PI),
-    awningMat
-  );
-  awning.rotation.z = Math.PI / 2;
-  // Cylinder's y axis runs along the boat. Local positive x rotates upward.
-  awning.scale.set(1.37,1.19,1);
-  for(let i=0;i<6;i++){
-    const rib=new THREE.Mesh(new THREE.TorusGeometry(.769,.027,5,26,Math.PI),hemp);
-    rib.rotation.y=Math.PI/2;rib.scale.y=1.37;rib.position.set(-1.4+i*.52,.25,0);
-    boat.add(rib);
+  const awning = k.add(new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 2.2, 10, 1, false, 0, Math.PI), new THREE.MeshStandardMaterial({ color: 0x1e1d20, roughness: 0.92 })), -0.1, 0.25, 0, boat);
+  awning.rotation.z = Math.PI / 2; awning.scale.set(1.37, 1.19, 1); awning.castShadow = true;
+  for (let i = 0; i < 6; i++) {
+    const rib = k.add(new THREE.Mesh(new THREE.TorusGeometry(0.769, 0.027, 5, 26, Math.PI), hemp), -1.4 + i * 0.52, 0.25, 0, boat);
+    rib.rotation.y = Math.PI / 2; rib.scale.y = 1.37;
   }
-  const spar=new THREE.Mesh(new THREE.CylinderGeometry(.032,.04,1.79,8),mats.darkWood);
-  spar.position.set(1.84,1.05,0);boat.add(spar);
-  const arm=new THREE.Mesh(new THREE.BoxGeometry(.53,.055,.055),mats.darkWood);
-  arm.position.set(2,1.88,0);boat.add(arm);
-  const rail=new THREE.Mesh(new THREE.BoxGeometry(4.6,.085,.1),hemp);
-  rail.position.set(0,.24,.68);boat.add(rail);
-  awning.position.set(-0.1, 0.25, 0);
-  awning.castShadow = true;
-  boat.add(awning);
+  k.cyl(0.032, 0.04, 1.79, 8, k.mats.darkWood, 1.84, 1.05, 0, boat);
+  k.box(0.53, 0.055, 0.055, k.mats.darkWood, 2, 1.88, 0, boat);
+  k.box(4.6, 0.085, 0.1, hemp, 0, 0.24, 0.68, boat);
+  k.addLantern('warmRed', true, 0.7, 2.1, 1.88, 0, boat);
+  ctx.assetLoader.trySwapSlotWithGlb('pier_boat', k.group, boat);
 
-  // Bow warm lantern
-  const boatLantern = createLantern('warmRed', true, 0.7);
-  boatLantern.group.position.set(2.1, 1.88, 0);
-  boat.add(boatLantern.group);
-  lanterns.push(boatLantern.rig);
-
-  group.add(boat);
-  ctx.assetLoader.trySwapSlotWithGlb('pier_boat', group, boat);
-
-  // ====== Dim Yellow Old Ticket Booth (昏黄旧售票亭) ======
-  const booth = new THREE.Group();
-  booth.position.set(-4.6, 0, -2.9);
-
-  const boothBody = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.75, 2.2), mats.darkWood);
-  boothBody.position.y = 1.375;
-  boothBody.castShadow = true;
-  booth.add(boothBody);
-
-  const boothRoof = tiledRoof(3.95,3.75,.89);
-  boothRoof.position.y = 2.8;
-  boothRoof.castShadow = true;
-  booth.add(boothRoof);
-
-  const ticketWindow = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.85), mats.warmWindow);
-  ticketWindow.position.set(0, 1.55, 1.12);
-  booth.add(ticketWindow);
-
-  const boothLight = new THREE.PointLight(0xffb859, 2.2, 8.0, 1.7);
-  boothLight.position.set(0, 1.7, 1.6);
-  booth.add(boothLight);
-
-  const boothPlaqueTex = createSignboardTexture('灵佛渡口', '售票处 · 民国廿六年', 'goldBlack', ctx.maxAnisotropy);
-  const boothPlaque = new THREE.Mesh(
-    new THREE.BoxGeometry(2.1, 0.68, 0.1),
-    new THREE.MeshStandardMaterial({ map: boothPlaqueTex, roughness: 0.6 })
-  );
-  boothPlaque.position.set(0, 2.45, 1.16);
-  booth.add(boothPlaque);
-
-  const beam=(x:number,y:number,z:number,w:number,h:number,d:number,material=mats.darkWood)=>{
-    const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=true;booth.add(m);
-  };
-  beam(0,2.72,.07,3.45,.19,2.95);
-  beam(0,.16,.12,2.94,.31,2.64,mats.greyBrick);
-  beam(0,1.07,1.32,2.63,.105,.56);
-  beam(0,1.015,1.52,2.53,.034,.04,mats.bronzeMetal);
-  for(const dir of [-1,1]){
-    const x=dir*1.31;
-    beam(x,1.4,1.44,.15,2.8,.16,mats.lacquerRedWood);
-    beam(x,.17,1.44,.26,.34,.26,mats.stonePlinth);
-    for(let i=0;i<3;i++)beam(x,2.48+i*.09,1.44,.26+.22*i,.09,.27+.13*i);
-    beam(dir*.86,1.55,1.113,.45,.86,.01,mats.warmWindow);
-    for(let i=0;i<=5;i++)beam(dir*(.63+i*.094),1.55,1.144,.023,.91,.06);
-    for(let i=0;i<4;i++)beam(dir*.86,1.13+i*.28,1.145,.49,.034,.054);
-    const l=createLantern('warmRed',false,dir);l.group.position.set(1.65*dir,2.85,1.37);
-    l.group.scale.setScalar(.82);booth.add(l.group);lanterns.push(l.rig);
+  // Dim yellow old ticket booth
+  const booth = k.add(new THREE.Group(), -4.6, 0, -2.9);
+  const bBox = (x: number, y: number, z: number, w: number, h: number, d: number, m: THREE.Material = k.mats.darkWood) => k.box(w, h, d, m, x, y, z, booth, true);
+  bBox(0, 1.375, 0, 2.6, 2.75, 2.2);
+  k.add(tiledRoof(3.95, 3.75, 0.89), 0, 2.8, 0, booth);
+  k.add(new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.85), k.mats.warmWindow), 0, 1.55, 1.12, booth);
+  k.add(new THREE.PointLight(0xffb859, 2.2, 8.0, 1.7), 0, 1.7, 1.6, booth);
+  k.addPlaque('灵佛渡口', '售票处 · 民国廿六年', 'goldBlack', 2.1, 0.68, 0.1, 0, 2.45, 1.16, booth);
+  bBox(0, 2.72, 0.07, 3.45, 0.19, 2.95);
+  bBox(0, 0.16, 0.12, 2.94, 0.31, 2.64, k.mats.greyBrick);
+  bBox(0, 1.07, 1.32, 2.63, 0.105, 0.56);
+  bBox(0, 1.015, 1.52, 2.53, 0.034, 0.04, k.mats.bronzeMetal);
+  for (const dir of [-1, 1]) {
+    const x = dir * 1.31;
+    bBox(x, 1.4, 1.44, 0.15, 2.8, 0.16, k.mats.lacquerRedWood);
+    bBox(x, 0.17, 1.44, 0.26, 0.34, 0.26, k.mats.stonePlinth);
+    for (let i = 0; i < 3; i++) bBox(x, 2.48 + i * 0.09, 1.44, 0.26 + 0.22 * i, 0.09, 0.27 + 0.13 * i);
+    bBox(dir * 0.86, 1.55, 1.113, 0.45, 0.86, 0.01, k.mats.warmWindow);
+    k.addLantern('warmRed', false, dir, 1.65 * dir, 2.85, 1.37, booth, 0.82);
   }
-  for(let i=0;i<14;i++)beam(-1.17+.18*i,.67,1.116,.154,.64,.05,i%4===0?mats.lacquerRedWood:mats.darkWood);
-  for(let i=0;i<4;i++)beam(.38,1.14+.017*i,1.37,.28,.015,.15,mats.plasterWall);
-  beam(0,1.88,1.17,1.08,.18,.08);
-  for(let i=0;i<20;i++)beam(-.51+i*.054,1.87,1.21,.02,.23,.02,hemp);
-  const tickets=createSignboardTexture('船 票','每位铜元二枚','goldBlack',ctx.maxAnisotropy);
-  const tag=new THREE.Mesh(new THREE.BoxGeometry(.63,.38,.031),new THREE.MeshStandardMaterial({map:tickets,roughness:.8}));
-  tag.position.set(-.62,.71,1.21);tag.rotation.z=.075;booth.add(tag);
-  const windowScreen=new THREE.Mesh(new THREE.PlaneGeometry(1.08,.58),new THREE.MeshStandardMaterial({
-    map:createLatticeWindowTexture(ctx.maxAnisotropy,true), emissive:0xaa5611,emissiveIntensity:.37
-  }));
-  windowScreen.position.set(0,1.45,1.132);booth.add(windowScreen);
-  group.add(booth);
-  ctx.assetLoader.trySwapSlotWithGlb('pier_ticket_booth', group, booth);
+  const tag = k.addPlaque('船 票', '每位铜元二枚', 'goldBlack', 0.63, 0.38, 0.031, -0.62, 0.71, 1.21, booth);
+  tag.rotation.z = 0.075;
+  k.add(new THREE.Mesh(new THREE.PlaneGeometry(1.08, 0.58), new THREE.MeshStandardMaterial({ map: createLatticeWindowTexture(ctx.maxAnisotropy, true), emissive: 0xaa5611, emissiveIntensity: 0.37 })), 0, 1.45, 1.132, booth);
+  ctx.assetLoader.trySwapSlotWithGlb('pier_ticket_booth', k.group, booth);
 
-  // Spirit Vision ghostly talismans hovering above water
-  const talTex = createTalismanDecalTexture('摆渡无归');
-  [-1.8, 3.2, 7.0].forEach((tx, idx) => {
-    const m = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.45, 0.92),
-      new THREE.MeshBasicMaterial({ map: talTex, transparent: true, side: THREE.DoubleSide })
-    );
-    m.position.set(tx, 1.1 + idx * 0.25, -6.4);
-    m.visible = false;
-    group.add(m);
-    spiritOnlyObjects.push(m);
-  });
-
-  // Note: 3-state Boatman Lao Jiang NPC is spawned dynamically by TownEngine.
-
-  // Weeping willows & foreground mooring bollards
-  for(const x of [-10.8,10.8]){
-    const bank=new THREE.Mesh(new THREE.BoxGeometry(9.5,1.4,3.3),mats.greyBrick);
-    bank.position.set(x,-.72,-3.5);group.add(bank);
-    const edge=new THREE.Mesh(new THREE.BoxGeometry(9.6,.12,3.3),mats.stonePlinth);
-    edge.position.set(x,-.04,-3.5);group.add(edge);
+  k.addSpiritTalismans('摆渡无归', [[-1.8, 1.1, -6.4], [3.2, 1.35, -6.4], [7.0, 1.6, -6.4]], 0.45, 0.92, true);
+  for (const x of [-10.8, 10.8]) {
+    k.box(9.5, 1.4, 3.3, k.mats.greyBrick, x, -0.72, -3.5);
+    k.box(9.6, 0.12, 3.3, k.mats.stonePlinth, x, -0.04, -3.5);
   }
-  const w1 = createStylizedTree('willow', mats);
-  w1.position.set(-8.6, -.035, -2.87);
-  group.add(w1);
-
-  // Keep the arrival point and booth clear of full-height foreground columns.
-  for(const px of [-11.5,9.4]){
-    const reeds=createStylizedTree('willow',mats);
-    reeds.scale.setScalar(.8);reeds.position.set(px,-.035,-4.2);group.add(reeds);
-  }
-  const boothMarker = createHotspotMarker(0xe0bd78);
-  boothMarker.position.set(-4.6, 4.06, -1.8);
-  group.add(boothMarker);
+  k.addTrees([['willow', -8.6, -0.035, -2.87], ['willow', -11.5, -0.035, -4.2, 0.8], ['willow', 9.4, -0.035, -4.2, 0.8]]);
+  k.addMarker(-4.6, 4.06, -1.8, 0xe0bd78);
 
   return {
-    group,
-    bounds: { minX: -10.8, maxX: 10.8, minZ: -3.2, maxZ: 3.1 },
-    constrain: p=>{
-      const rear=p.x < -2.95 || p.x>7.94 ? -1.52 : -3.2;
-      p.z=Math.max(rear,p.z);
-      if(Math.abs(p.x+4.6)<1.7)p.z=Math.max(p.z,-.98);
+    group: k.group, bounds: { minX: -10.8, maxX: 10.8, minZ: -3.2, maxZ: 3.1 },
+    constrain: (p) => {
+      p.z = Math.max(p.x < -2.95 || p.x > 7.94 ? -1.52 : -3.2, p.z);
+      if (Math.abs(p.x + 4.6) < 1.7) p.z = Math.max(p.z, -0.98);
     },
-    getGroundHeight: (x,z) => x>=-6.07&&x<=8.32&&z<-.7?.054:0,
-    wetMaterials,
-    spiritOnlyObjects,
-    lanterns,
-    npcBillboards,
-    update: (elapsed: number, _delta: number, isSpirit: boolean) => {
-      // Gentle boat bobbing & roll on canal water
-      boat.position.y = -.25 + Math.sin(elapsed * 1.45) * 0.06;
+    getGroundHeight: (x, z) => (x >= -6.07 && x <= 8.32 && z < -0.7 ? 0.054 : 0),
+    wetMaterials: k.wetMaterials, spiritOnlyObjects: k.spiritOnlyObjects, lanterns: k.lanterns, npcBillboards: [],
+    update: (elapsed, _d, isSpirit) => {
+      boat.position.y = -0.25 + Math.sin(elapsed * 1.45) * 0.06;
       boat.rotation.z = Math.sin(elapsed * 1.1) * 0.025;
-      wave.offset.y=.035*Math.sin(elapsed*.67);wave.offset.x=elapsed*.004;
+      wTex.map.offset.set(elapsed * 0.012, 0.035 * Math.sin(elapsed * 0.67));
+      wTex.normalMap?.offset.copy(wTex.map.offset);
       waterMat.color.setHex(isSpirit ? 0x1c1116 : 0x15252c);
-      boothMarker.rotation.y = elapsed * 1.3;
-      boothMarker.position.y = 4.06 + Math.sin(elapsed * 2.0) * 0.08;
+      k.animateMarkers(elapsed, 1.3);
     },
-    dispose: () => {
-      disposables.forEach((d) => d.dispose());
-      group.traverse((obj) => {
-        if ((obj as THREE.Mesh).isMesh) {
-          const mesh = obj as THREE.Mesh;
-          mesh.geometry.dispose();
-          if (Array.isArray(mesh.material)) mesh.material.forEach((m) => m.dispose());
-          else mesh.material.dispose();
-        }
-      });
-    },
+    dispose: () => disposeZoneGroup(k.group),
   };
 }

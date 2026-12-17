@@ -21,3 +21,8 @@ WASD 或方向键移动，Shift 加速，靠近标记按 E 互动。F 抚猫获�
 使用 Node.js 22.12+ 或更高兼容版本。运行 npm ci，再运行 npm run dev。npm run lint 检查 TypeScript，node --import tsx check-progress.mjs 检查可达性、门槛和存档。npm run build 构建网页，随后 node offline.cjs Lingfo.html 输出内嵌资源的独立文件。Windows 上运行 npm run electron:build 生成 build/release 下的两种程序。构建为单个 JS 文件，Vite 可能提示体积较大。
 
 美术替换见 ASSETS_REPLACE_GUIDE.md。主街以外仍有程序绘制的立面和手绘占位精灵。自检验证配置和实时计数，不能证明所有谜题、三条结局或长时间显存表现都已验收。
+
+## 工程规范（供后续维护）
+
+修改代码前先查阅 `REPO_MAP.md` 定位目标文件，仅打开与编辑任务直接相关的 1–2 个小模块；严禁重写无关文件，新增或拆分模块保持在 250 行以内，并保证 `npm test`、`npm run lint` 与 `npm run build` 全部通过。
+

@@ -1,425 +1,160 @@
 import * as THREE from 'three';
-import { ZoneBuildContext, ZoneSceneResult, LanternRig, NpcBillboardRig } from './types';
-import {
-  createBrickWallTextures,
-  createCanalWaterTextures,
-  createFlagstoneTextures,
-  createLanternHaloTexture,
-  createLatticeWindowTexture,
-  createRainRippleTexture,
-  createRoofTileTexture,
-  createSignboardTexture,
-  createTalismanDecalTexture,
-  createWoodTexture,
-} from '../engine/proceduralTextures';
+import { ZoneBuildContext, ZoneSceneResult, NpcBillboardRig } from './types';
+import { createCanalWaterTextures, createFlagstoneTextures, createLanternHaloTexture, createRainRippleTexture } from '../engine/proceduralTextures';
 import { createTownsfolkNpcSprites } from '../engine/pixelSprites';
-import {
-  SharedArchMaterials,
-  createForegroundPillar,
-  createHotspotMarker,
-  createJiangnanShopBuilding,
-  createLantern,
-  createStylizedTree,
-} from './archBuilders';
+import { createJiangnanShopBuilding, createZoneKit, disposeZoneGroup } from './archBuilders';
 
-function createPaperEffigyFigure(colorHex: number): THREE.Group {
+function createPaperEffigy(robeHex: number, trimHex: number): THREE.Group {
   const fig = new THREE.Group();
-  const robeMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.85 });
-  const faceMat = new THREE.MeshStandardMaterial({ color: 0xe9e4da, roughness: 0.9 });
-  const blushMat = new THREE.MeshBasicMaterial({ color: 0xc93b34 });
-  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x161414 });
-
-  // Paper tunic body
-  const body = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.08, 6), robeMat);
-  body.position.y = 0.54;
-  body.castShadow = true;
-  fig.add(body);
-
-  // Pale paper head
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), faceMat);
-  head.position.y = 1.24;
-  fig.add(head);
-
-  // Painted circular cheeks & fixed smile eyes
-  [-0.08, 0.08].forEach((cx) => {
-    const cheek = new THREE.Mesh(new THREE.CircleGeometry(0.032, 8), blushMat);
-    cheek.position.set(cx, 1.21, 0.17);
-    fig.add(cheek);
-
-    const eye = new THREE.Mesh(new THREE.CircleGeometry(0.018, 6), eyeMat);
-    eye.position.set(cx * 0.75, 1.27, 0.172);
-    fig.add(eye);
-  });
-
-  // Traditional paper cap
-  const cap = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.15, 0.17, 0.14, 8),
-    new THREE.MeshStandardMaterial({ color: 0x201e24, roughness: 0.9 })
-  );
-  cap.position.y = 1.42;
-  fig.add(cap);
-
+  const robeMat = new THREE.MeshStandardMaterial({ color: robeHex, roughness: 0.92, metalness: 0.02 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: trimHex, roughness: 0.88 });
+  const paperMat = new THREE.MeshStandardMaterial({ color: 0xe3ddd1, roughness: 0.94 });
+  const inkMat = new THREE.MeshStandardMaterial({ color: 0x151417, roughness: 0.92 });
+  // Rigid folded-paper lower skirt + narrow angular torso
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.25, 0.82, 4), robeMat);
+  skirt.rotation.y = Math.PI / 4; skirt.position.y = 0.42; skirt.castShadow = true;
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.48, 0.16), robeMat);
+  torso.position.y = 1.04; torso.castShadow = true;
+  const sash = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.07, 0.18), trimMat);
+  sash.position.y = 0.82;
+  const collar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.175), trimMat);
+  collar.position.y = 1.25;
+  fig.add(skirt, torso, sash, collar);
+  // Stiff slightly-raised paper sleeves & pale paper hands
+  for (const s of [-1, 1]) {
+    const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.42, 0.11), robeMat);
+    sleeve.position.set(s * 0.22, 1.03, 0.06); sleeve.rotation.set(-0.34, 0, s * 0.18);
+    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.1, 0.04), paperMat);
+    hand.position.set(s * 0.26, 0.84, 0.15);
+    fig.add(sleeve, hand);
+  }
+  // Elongated ghostly pale paper head + black round skullcap (圆瓜皮帽)
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.125, 10, 10), paperMat);
+  head.scale.set(0.86, 1.18, 0.78); head.position.y = 1.44;
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.118, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.56), inkMat);
+  cap.scale.set(0.92, 0.82, 0.86); cap.position.y = 1.52;
+  const capRim = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.116, 0.036, 10), inkMat);
+  capRim.position.y = 1.52;
+  const capKnot = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 6), new THREE.MeshBasicMaterial({ color: 0xa92222 }));
+  capKnot.position.y = 1.62;
+  fig.add(head, cap, capRim, capKnot);
+  // Hollow black void eyes, unnatural rouge dots, rigid thin crimson smile
+  const blush = new THREE.MeshBasicMaterial({ color: 0xb62626 }), voidEye = new THREE.MeshBasicMaterial({ color: 0x090808 });
+  for (const cx of [-0.042, 0.042]) {
+    const eye = new THREE.Mesh(new THREE.CircleGeometry(0.016, 8), voidEye); eye.position.set(cx, 1.46, 0.098);
+    const cheek = new THREE.Mesh(new THREE.CircleGeometry(0.022, 8), blush); cheek.position.set(cx * 1.45, 1.41, 0.094);
+    fig.add(eye, cheek);
+  }
+  const smile = new THREE.Mesh(new THREE.PlaneGeometry(0.056, 0.009), blush);
+  smile.position.set(0, 1.375, 0.097);
+  fig.add(smile);
   return fig;
 }
 
-/**
- * ⑥ 纸扎铺（青雾水巷运河桥头）
- * - Rippling canal water & walkable 3D stone arch bridge
- * - 往生纸扎铺 facade flanked by eerie smiling paper effigies & pale white lanterns
- * - Past warmth night-lantern shelter wooden post
- */
 export function buildPaperShopZone(ctx: ZoneBuildContext): ZoneSceneResult {
-  const group = new THREE.Group();
-  const wetMaterials: THREE.MeshStandardMaterial[] = [];
-  const spiritOnlyObjects: THREE.Object3D[] = [];
-  const lanterns: LanternRig[] = [];
+  const k = createZoneKit(ctx);
   const npcBillboards: NpcBillboardRig[] = [];
-  const disposables: Array<{ dispose: () => void }> = [];
+  const disposables: { dispose: () => void }[] = [];
 
-  const greyBrickTex = createBrickWallTextures(ctx.maxAnisotropy, 'grey');
-  greyBrickTex.map.repeat.set(2.5, 2.2);
-  greyBrickTex.bumpMap?.repeat.set(2.5, 2.2);
+  const fl = createFlagstoneTextures(ctx.maxAnisotropy);
+  for (const t of [fl.map, fl.bumpMap, fl.roughnessMap, fl.normalMap]) t?.repeat.set(12, 4);
+  const bankMat = new THREE.MeshStandardMaterial({ map: fl.map, normalMap: fl.normalMap, normalScale: new THREE.Vector2(0.85, 0.85), bumpMap: fl.bumpMap, bumpScale: 0.05, roughnessMap: fl.roughnessMap, roughness: 0.75, metalness: 0.1 });
+  k.wetMaterials.push(bankMat);
 
-  const plasterTex = createBrickWallTextures(ctx.maxAnisotropy, 'plaster');
-  plasterTex.map.repeat.set(2, 2);
-
-  const flagstoneTex = createFlagstoneTextures(ctx.maxAnisotropy);
-  flagstoneTex.map.repeat.set(12, 4);
-  flagstoneTex.bumpMap?.repeat.set(12, 4);
-  flagstoneTex.roughnessMap?.repeat.set(12, 4);
-
-  const roofTex = createRoofTileTexture(ctx.maxAnisotropy);
-  roofTex.map.repeat.set(4, 2);
-
-  const darkWoodTex = createWoodTexture(ctx.maxAnisotropy, 'dark');
-  const redWoodTex = createWoodTexture(ctx.maxAnisotropy, 'lacquerRed');
-  const warmWinTex = createLatticeWindowTexture(ctx.maxAnisotropy, true);
-  const dimWinTex = createLatticeWindowTexture(ctx.maxAnisotropy, false);
-
-  const mats: SharedArchMaterials = {
-    greyBrick: new THREE.MeshStandardMaterial({
-      map: greyBrickTex.map,
-      bumpMap: greyBrickTex.bumpMap,
-      bumpScale: 0.08,
-      roughness: 0.88,
-    }),
-    plasterWall: new THREE.MeshStandardMaterial({ map: plasterTex.map, roughness: 0.9 }),
-    templeRedWall: new THREE.MeshStandardMaterial({ color: 0x6b241d, roughness: 0.85 }),
-    stonePlinth: new THREE.MeshStandardMaterial({ color: 0x4b5158, roughness: 0.84 }),
-    darkWood: new THREE.MeshStandardMaterial({ map: darkWoodTex, roughness: 0.72 }),
-    lacquerRedWood: new THREE.MeshStandardMaterial({ map: redWoodTex, roughness: 0.58 }),
-    roofTile: new THREE.MeshStandardMaterial({ map: roofTex.map, roughness: 0.6, metalness: 0.16 }),
-    warmWindow: new THREE.MeshStandardMaterial({
-      map: warmWinTex,
-      emissive: new THREE.Color(0xcfa062),
-      emissiveMap: warmWinTex,
-      emissiveIntensity: 0.45,
-      roughness: 0.6,
-    }),
-    dimWindow: new THREE.MeshStandardMaterial({
-      map: dimWinTex,
-      emissive: new THREE.Color(0x6b8491),
-      emissiveMap: dimWinTex,
-      emissiveIntensity: 0.42,
-      roughness: 0.62,
-    }),
-    bronzeMetal: new THREE.MeshStandardMaterial({ color: 0x9b7942, roughness: 0.35, metalness: 0.8 }),
-  };
-
-  const embankmentMat = new THREE.MeshStandardMaterial({
-    map: flagstoneTex.map,
-    normalMap: flagstoneTex.normalMap,
-    normalScale: new THREE.Vector2(0.85, 0.85),
-    bumpMap: flagstoneTex.bumpMap,
-    bumpScale: 0.05,
-    roughnessMap: flagstoneTex.roughnessMap,
-    roughness: 0.75,
-    metalness: 0.1,
-  });
-  wetMaterials.push(embankmentMat);
-
-  // Canal Water with animated HD-2D pixel ripples
+  // Flowing canal water
   const waterTex = createCanalWaterTextures(ctx.maxAnisotropy);
-  waterTex.map.repeat.set(4, 14);
-  waterTex.normalMap?.repeat.set(4, 14);
-  const waterMat = new THREE.MeshStandardMaterial({
-    map: waterTex.map,
-    normalMap: waterTex.normalMap,
-    normalScale: new THREE.Vector2(0.9, 0.9),
-    color: 0x3b6370,
-    emissive: new THREE.Color(0x0b1a20),
-    roughness: 0.14,
-    metalness: 0.55,
-  });
-  const waterPlane = new THREE.Mesh(new THREE.PlaneGeometry(14, 48, 24, 24), waterMat);
-  waterPlane.rotation.x = -Math.PI / 2;
-  waterPlane.position.set(0, -1.05, -2);
-  waterPlane.receiveShadow = true;
-  group.add(waterPlane);
+  waterTex.map.repeat.set(4, 14); waterTex.normalMap?.repeat.set(4, 14);
+  const waterMat = new THREE.MeshStandardMaterial({ map: waterTex.map, normalMap: waterTex.normalMap, normalScale: new THREE.Vector2(0.9, 0.9), color: 0x253c45, emissive: 0x061014, roughness: 0.14, metalness: 0.55 });
+  const waterPlane = k.add(new THREE.Mesh(new THREE.PlaneGeometry(14, 48, 16, 16), waterMat), 0, -1.05, -2);
+  waterPlane.rotation.x = -Math.PI / 2; waterPlane.receiveShadow = true;
 
-  // Floating glowing Lotus River Lanterns (飘浮微光荷花河灯)
+  // Floating lotus river lanterns
   const lotusHaloTex = createLanternHaloTexture();
-  disposables.push(lotusHaloTex);
-  const lotusLanterns: { grp: THREE.Group; baseX: number; speed: number; phase: number; halo: THREE.SpriteMaterial }[] = [];
-  const lotusConfigs = [
-    { x: -1.6, z: -7.5, speed: 0.42, phase: 0.3 },
-    { x: 0.9, z: -3.2, speed: 0.36, phase: 1.9 },
-    { x: -0.7, z: 3.1, speed: 0.48, phase: 3.5 },
-    { x: 1.7, z: -11.4, speed: 0.38, phase: 4.8 },
-  ];
-  lotusConfigs.forEach((cfg) => {
-    const lGrp = new THREE.Group();
-    const pad = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.22, 0.2, 0.03, 8),
-      new THREE.MeshStandardMaterial({ color: 0x26442f, roughness: 0.8 })
-    );
-    lGrp.add(pad);
-    const petals = new THREE.Mesh(
-      new THREE.ConeGeometry(0.16, 0.14, 6),
-      new THREE.MeshStandardMaterial({
-        color: 0xf6c992,
-        emissive: new THREE.Color(0xff9a44),
-        emissiveIntensity: 1.35,
-        roughness: 0.5,
-      })
-    );
-    petals.rotation.x = Math.PI;
-    petals.position.y = 0.09;
-    lGrp.add(petals);
-    const haloMat = new THREE.SpriteMaterial({
-      map: lotusHaloTex,
-      color: 0xffa652,
-      transparent: true,
-      opacity: 0.55,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    const halo = new THREE.Sprite(haloMat);
-    halo.scale.set(0.95, 0.95, 1);
-    halo.position.y = 0.18;
-    lGrp.add(halo);
-    lGrp.position.set(cfg.x, -1.01, cfg.z);
-    group.add(lGrp);
-    lotusLanterns.push({ grp: lGrp, baseX: cfg.x, speed: cfg.speed, phase: cfg.phase, halo: haloMat });
+  const padMat = new THREE.MeshStandardMaterial({ color: 0x1d3424, roughness: 0.82 });
+  const petalMat = new THREE.MeshStandardMaterial({ color: 0xf4c082, emissive: 0xe87d32, emissiveIntensity: 1.45, roughness: 0.5 });
+  const lotusLanterns = [
+    { x: -1.6, z: -7.5, speed: 0.42, phase: 0.3 }, { x: 0.9, z: -3.2, speed: 0.36, phase: 1.9 },
+    { x: -0.7, z: 3.1, speed: 0.48, phase: 3.5 }, { x: 1.7, z: -11.4, speed: 0.38, phase: 4.8 },
+  ].map((cfg) => {
+    const grp = k.add(new THREE.Group(), cfg.x, -1.01, cfg.z);
+    grp.add(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.03, 8), padMat));
+    const pet = k.add(new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.14, 6), petalMat), 0, 0.09, 0, grp);
+    pet.rotation.x = Math.PI;
+    const halo = new THREE.SpriteMaterial({ map: lotusHaloTex, color: 0xff9a44, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
+    const sp = k.add(new THREE.Sprite(halo), 0, 0.18, 0, grp);
+    sp.scale.set(0.95, 0.95, 1);
+    return { grp, baseX: cfg.x, speed: cfg.speed, phase: cfg.phase, halo };
   });
 
-  // Canal water rain-ripple rings
+  // Canal rain-ripple rings
   const rippleTex = createRainRippleTexture();
-  disposables.push(rippleTex);
-  const waterRipples: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; phase: number }[] = [];
-  for (let i = 0; i < 8; i++) {
-    const rMat = new THREE.MeshBasicMaterial({
-      map: rippleTex,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-    });
-    const rMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.75), rMat);
-    rMesh.rotation.x = -Math.PI / 2;
-    rMesh.position.set(-2.4 + (i % 4) * 1.6, -1.02, -9.5 + Math.floor(i / 4) * 7.5);
-    group.add(rMesh);
-    waterRipples.push({ mesh: rMesh, mat: rMat, phase: i * 0.73 });
-  }
+  const waterRipples = Array.from({ length: 8 }, (_, i) => {
+    const mat = new THREE.MeshBasicMaterial({ map: rippleTex, transparent: true, opacity: 0, depthWrite: false });
+    const mesh = k.add(new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.75), mat), -2.4 + (i % 4) * 1.6, -1.02, -9.5 + Math.floor(i / 4) * 7.5);
+    mesh.rotation.x = -Math.PI / 2;
+    return { mesh, mat, phase: i * 0.73 };
+  });
 
-  const westBank = new THREE.Mesh(new THREE.BoxGeometry(16, 1.35, 18), embankmentMat);
-  westBank.position.set(-11.4, -0.68, 0.5);
-  westBank.receiveShadow = true;
-  group.add(westBank);
+  for (const bx of [-11.4, 11.4]) k.box(16, 1.35, 18, bankMat, bx, -0.68, 0.5, k.group, false, true);
 
-  const eastBank = new THREE.Mesh(new THREE.BoxGeometry(16, 1.35, 18), embankmentMat);
-  eastBank.position.set(11.4, -0.68, 0.5);
-  eastBank.receiveShadow = true;
-  group.add(eastBank);
-
-  // Stone Arch Bridge
-  const bridgeHeightAt = (x: number): number => {
-    const absX = Math.abs(x);
-    if (absX >= 3.6) return 0;
-    const t = Math.cos((absX / 3.6) * (Math.PI / 2));
+  // Walkable stone arch bridge
+  const bridgeHeightAt = (x: number) => {
+    const ax = Math.abs(x);
+    if (ax >= 3.6) return 0;
+    const t = Math.cos((ax / 3.6) * (Math.PI / 2));
     return t * t * 1.18;
   };
-
-  const segCount = 12;
-  const segW = 7.2 / segCount;
-  for (let i = 0; i < segCount; i++) {
-    const cx = -3.6 + (i + 0.5) * segW;
-    const cy = bridgeHeightAt(cx);
-    const nextY = bridgeHeightAt(cx + segW * 0.45);
-    const prevY = bridgeHeightAt(cx - segW * 0.45);
-    const slope = Math.atan2(nextY - prevY, segW * 0.9);
-
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(segW + 0.08, 0.36, 3.8), mats.stonePlinth);
-    slab.position.set(cx, cy - 0.18, 0.5);
+  const segW = 7.2 / 12;
+  for (let i = 0; i < 12; i++) {
+    const cx = -3.6 + (i + 0.5) * segW, cy = bridgeHeightAt(cx);
+    const slope = Math.atan2(bridgeHeightAt(cx + segW * 0.45) - bridgeHeightAt(cx - segW * 0.45), segW * 0.9);
+    const slab = k.box(segW + 0.08, 0.36, 3.8, k.mats.stonePlinth, cx, cy - 0.18, 0.5, k.group, true, true);
     slab.rotation.z = slope;
-    slab.castShadow = true;
-    slab.receiveShadow = true;
-    group.add(slab);
-
-    [-1.25, 2.25].forEach((rz) => {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(segW + 0.06, 0.72, 0.22), mats.greyBrick);
-      rail.position.set(cx, cy + 0.36, rz);
+    for (const rz of [-1.25, 2.25]) {
+      const rail = k.box(segW + 0.06, 0.72, 0.22, k.mats.greyBrick, cx, cy + 0.36, rz, k.group, true);
       rail.rotation.z = slope;
-      rail.castShadow = true;
-      group.add(rail);
-    });
+    }
   }
-
-  [-3.4, 3.4].forEach((bx, idx) => {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.3, 0.32), mats.stonePlinth);
-    post.position.set(bx, 1.15, -1.25);
-    post.castShadow = true;
-    group.add(post);
-
-    const { group: lGroup, rig } = createLantern('paleWhite', true, idx * 2.1);
-    lGroup.position.set(bx, 2.32, -0.95);
-    group.add(lGroup);
-    lanterns.push(rig);
+  [-3.4, 3.4].forEach((bx, i) => {
+    k.box(0.32, 2.3, 0.32, k.mats.stonePlinth, bx, 1.15, -1.25, k.group, true);
+    k.addLantern('paleWhite', true, i * 2.1, bx, 2.32, -0.95);
   });
 
-  // Past Warmth Post
-  const signPost = new THREE.Group();
-  signPost.position.set(-5.4, 0, -2.1);
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.5, 8), mats.darkWood);
-  pole.position.y = 1.25;
-  signPost.add(pole);
+  // Past warmth night-lantern post
+  const signPost = k.add(new THREE.Group(), -5.4, 0, -2.1);
+  k.cyl(0.08, 0.1, 2.5, 8, k.mats.darkWood, 0, 1.25, 0, signPost);
+  k.addPlaque('夜航护灯牌', '民国廿五年 · 桥头护灯会', 'chalkboard', 1.18, 0.75, 0.08, 0, 1.65, 0.12, signPost);
+  k.addMarker(-5.4, 2.45, -1.9, 0xe0bd78);
 
-  const noteTex = createSignboardTexture('夜航护灯牌', '民国廿五年 · 桥头护灯会', 'chalkboard', ctx.maxAnisotropy);
-  const board = new THREE.Mesh(
-    new THREE.BoxGeometry(1.18, 0.75, 0.08),
-    new THREE.MeshStandardMaterial({ map: noteTex, roughness: 0.88 })
-  );
-  board.position.set(0, 1.65, 0.12);
-  signPost.add(board);
-  group.add(signPost);
+  // Paper shop + slender Chinese funerary paper servants (中式纸扎童男女) + west house
+  const paperShop = k.add(createJiangnanShopBuilding(k.mats, { width: 6.4, height: 5.5, depth: 4.4, wallStyle: 'greyBrick', signTitle: '往生纸扎', signSubtitle: '冥器扎作 · 孙记老铺', signStyle: 'whiteFuneral', lanternStyle: 'paleWhite', warmWindows: false, withLight: true, maxAnisotropy: ctx.maxAnisotropy, lanternsOut: k.lanterns, phaseSeed: 0.8 }), 6.8, 0, -5.8);
+  ctx.assetLoader.trySwapSlotWithGlb('canal_paper_shop', k.group, paperShop);
+  const effigyL = k.add(createPaperEffigy(0xcfc8bc, 0x26262c), 5.3, 0, -3.15);
+  const effigyR = k.add(createPaperEffigy(0x6b1d1d, 0x1c1817), 8.3, 0, -3.15);
+  k.addMarker(6.8, 2.75, -3.1, 0xcf563f);
 
-  const signMarker = createHotspotMarker(0xe0bd78);
-  signMarker.position.set(-5.4, 2.45, -1.9);
-  group.add(signMarker);
+  k.add(createJiangnanShopBuilding(k.mats, { width: 5.6, height: 4.8, depth: 4.0, wallStyle: 'plaster', lanternStyle: 'paleWhite', warmWindows: true, recessedDoor: false, maxAnisotropy: ctx.maxAnisotropy, lanternsOut: k.lanterns, phaseSeed: 3.1 }), -8.2, 0, -6.2);
+  k.addSpiritTalismans('引魂归渡', [[-1.2, 1.2, -4.6], [0.2, 1.48, -4.6], [1.6, 1.76, -4.6]], 0.42, 0.88, true);
+  k.addTrees([['willow', -4.6, 0, -4.2], ['willow', 11.6, 0, -4.5]]);
+  k.addForegroundPillars([-8.6, 8.8], 5.2, 5.05);
 
-  // 往生纸扎铺 + Smiling Paper Effigies flanking the entrance (门口陈列笑脸纸人与白灯笼)
-  const paperShop = createJiangnanShopBuilding(mats, {
-    width: 6.4,
-    height: 5.5,
-    depth: 4.4,
-    wallStyle: 'greyBrick',
-    signTitle: '往生纸扎',
-    signSubtitle: '冥器扎作 · 孙记老铺',
-    signStyle: 'whiteFuneral',
-    lanternStyle: 'paleWhite',
-    warmWindows: false,
-    withLight: true,
-    maxAnisotropy: ctx.maxAnisotropy,
-    lanternsOut: lanterns,
-    phaseSeed: 0.8,
-  });
-  paperShop.position.set(6.8, 0, -5.8);
-  group.add(paperShop);
-  ctx.assetLoader.trySwapSlotWithGlb('canal_paper_shop', group, paperShop);
-
-  const effigyLeft = createPaperEffigyFigure(0x2e5b4e);
-  effigyLeft.position.set(5.3, 0, -3.15);
-  group.add(effigyLeft);
-
-  const effigyRight = createPaperEffigyFigure(0x8e2c2b);
-  effigyRight.position.set(8.3, 0, -3.15);
-  group.add(effigyRight);
-
-  const doorMarker = createHotspotMarker(0xcf563f);
-  doorMarker.position.set(6.8, 2.75, -3.1);
-  group.add(doorMarker);
-
-  // Spirit Vision floating talisman strips
-  const talTex = createTalismanDecalTexture('引魂归渡');
-  [-1.2, 0.2, 1.6].forEach((tx, idx) => {
-    const m = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.42, 0.88),
-      new THREE.MeshBasicMaterial({ map: talTex, transparent: true, side: THREE.DoubleSide })
-    );
-    m.position.set(tx, 1.2 + idx * 0.28, -4.6);
-    m.visible = false;
-    group.add(m);
-    spiritOnlyObjects.push(m);
-  });
-
-  const westHouse = createJiangnanShopBuilding(mats, {
-    width: 5.6,
-    height: 4.8,
-    depth: 4.0,
-    wallStyle: 'plaster',
-    lanternStyle: 'paleWhite',
-    warmWindows: true,
-    recessedDoor: false,
-    maxAnisotropy: ctx.maxAnisotropy,
-    lanternsOut: lanterns,
-    phaseSeed: 3.1,
-  });
-  westHouse.position.set(-8.2, 0, -6.2);
-  group.add(westHouse);
-
-  const willow1 = createStylizedTree('willow', mats);
-  willow1.position.set(-4.6, 0, -4.2);
-  group.add(willow1);
-
-  const willow2 = createStylizedTree('willow', mats);
-  willow2.position.set(11.6, 0, -4.5);
-  group.add(willow2);
-
-  [-8.6, 8.8].forEach((fx) => {
-    const p = createForegroundPillar(mats, 5.2);
-    p.position.set(fx, 0, 5.05);
-    group.add(p);
-  });
-
+  // Bridge elder townsfolk sprite (grounded on flat stone bank at exact 1.85m)
   const elderPair = createTownsfolkNpcSprites('elder');
   disposables.push(elderPair);
-  const elderSprite = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: elderPair.surface, transparent: true, alphaTest: 0.1 })
-  );
-  elderSprite.scale.set(1.22, 1.84, 1);
-  const elderY = bridgeHeightAt(1.2);
-  elderSprite.position.set(1.2, elderY + 0.92, -0.5);
-  group.add(elderSprite);
-
-  const elderShadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.05, 0.52),
-    new THREE.MeshBasicMaterial({
-      map: ctx.contactShadowTex,
-      transparent: true,
-      depthWrite: false,
-      opacity: 0.65,
-    })
-  );
-  elderShadow.rotation.x = -Math.PI / 2;
-  elderShadow.position.set(1.2, elderY + 0.03, -0.5);
-  group.add(elderShadow);
-
-  npcBillboards.push({
-    sprite: elderSprite,
-    surfaceTex: elderPair.surface,
-    spiritTex: elderPair.spirit,
-  });
-
-  const markers = [signMarker, doorMarker];
+  const elderSp = k.add(new THREE.Sprite(new THREE.SpriteMaterial({ map: elderPair.surface, transparent: true, alphaTest: 0.1 })), 4.2, 0.925, -1.5);
+  elderSp.scale.set(1.2, 1.85, 1);
+  const elderSh = k.add(new THREE.Mesh(new THREE.PlaneGeometry(1.05, 0.52), new THREE.MeshBasicMaterial({ map: ctx.contactShadowTex, transparent: true, depthWrite: false, opacity: 0.65 })), 4.2, 0.03, -1.5);
+  elderSh.rotation.x = -Math.PI / 2;
+  npcBillboards.push({ sprite: elderSp, surfaceTex: elderPair.surface, spiritTex: elderPair.spirit });
 
   return {
-    group,
-    bounds: { minX: -10.5, maxX: 10.6, minZ: -1.9, maxZ: 2.05 },
-    getGroundHeight: (x: number, _z: number) => bridgeHeightAt(x),
-    wetMaterials,
-    spiritOnlyObjects,
-    lanterns,
-    npcBillboards,
-    update: (elapsed: number, delta: number, isSpirit: boolean, isRain: boolean) => {
-      // Animate flowing canal water UVs
-      waterTex.map.offset.y = (elapsed * 0.11) % 1;
-      waterTex.map.offset.x = Math.sin(elapsed * 0.35) * 0.04;
-      if (waterTex.normalMap) {
-        waterTex.normalMap.offset.copy(waterTex.map.offset);
-      }
+    group: k.group, bounds: { minX: -10.5, maxX: 10.6, minZ: -1.9, maxZ: 2.05 }, getGroundHeight: (x) => bridgeHeightAt(x),
+    wetMaterials: k.wetMaterials, spiritOnlyObjects: k.spiritOnlyObjects, lanterns: k.lanterns, npcBillboards,
+    update: (elapsed, delta, isSpirit, isRain) => {
+      waterTex.map.offset.set(Math.sin(elapsed * 0.35) * 0.04, (elapsed * 0.11) % 1);
+      waterTex.normalMap?.offset.copy(waterTex.map.offset);
       waterMat.emissiveIntensity = 0.35 + Math.sin(elapsed * 1.8) * 0.14;
       waterMat.color.setHex(isSpirit ? 0x361820 : 0x3b6370);
-
-      // Drift glowing lotus river lanterns along the canal
       for (const l of lotusLanterns) {
         l.grp.position.z += l.speed * delta;
         if (l.grp.position.z > 7.5) l.grp.position.z = -14.5;
@@ -428,37 +163,15 @@ export function buildPaperShopZone(ctx: ZoneBuildContext): ZoneSceneResult {
         l.halo.color.setHex(isSpirit ? 0xd93838 : 0xffa652);
         l.halo.opacity = (isSpirit ? 0.72 : 0.52) + Math.sin(elapsed * 4.5 + l.phase) * 0.1;
       }
-
-      // Rain ripples on canal surface
       for (const r of waterRipples) {
-        if (!isRain) {
-          r.mat.opacity = 0;
-          continue;
-        }
-        const cycle = (elapsed * 1.15 + r.phase) % 1;
-        const scale = 0.3 + cycle * 1.35;
-        r.mesh.scale.set(scale, scale, 1);
-        r.mat.opacity = (1 - cycle) * 0.52;
+        if (!isRain) { r.mat.opacity = 0; continue; }
+        const c = (elapsed * 1.15 + r.phase) % 1, sc = 0.3 + c * 1.35;
+        r.mesh.scale.set(sc, sc, 1); r.mat.opacity = (1 - c) * 0.52;
       }
-
-      // Subtle eerie head turn of the smiling paper effigies in Spirit Vision
-      effigyLeft.rotation.y = isSpirit ? Math.sin(elapsed * 1.5) * 0.25 : 0;
-      effigyRight.rotation.y = isSpirit ? -Math.sin(elapsed * 1.5) * 0.25 : 0;
-      markers.forEach((m, i) => {
-        m.rotation.y = elapsed * 1.3 + i;
-        m.position.y = (i === 0 ? 2.45 : 2.75) + Math.sin(elapsed * 2.1 + i) * 0.08;
-      });
+      effigyL.rotation.y = isSpirit ? Math.sin(elapsed * 1.5) * 0.25 : 0;
+      effigyR.rotation.y = isSpirit ? -Math.sin(elapsed * 1.5) * 0.25 : 0;
+      k.animateMarkers(elapsed, 1.3);
     },
-    dispose: () => {
-      disposables.forEach((d) => d.dispose());
-      group.traverse((obj) => {
-        if ((obj as THREE.Mesh).isMesh) {
-          const mesh = obj as THREE.Mesh;
-          mesh.geometry.dispose();
-          if (Array.isArray(mesh.material)) mesh.material.forEach((m) => m.dispose());
-          else mesh.material.dispose();
-        }
-      });
-    },
+    dispose: () => disposeZoneGroup(k.group, disposables),
   };
 }

@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "clean": "node -e \"for (const path of ['dist','build/release']) require('node:fs').rmSync(path,{recursive:true,force:true})\"",
     "lint": "tsc --noEmit",
+    "test": "tsx tests/invariants-and-properties.test.ts",
     "electron:dev": "electron . --dev",
     "electron:build": "npm run lint && npm run build && electron-builder --win --x64"
   },
